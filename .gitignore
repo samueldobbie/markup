@@ -27,3 +27,6 @@ pnpm-debug.log*
 # IDE
 .idea
 .vscode
+
+# AI
+.claude
