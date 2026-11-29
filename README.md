@@ -85,7 +85,7 @@ Examples:
 | Provider | Base URL | Model | API key |
 |---|---|---|---|
 | Claude | `https://api.anthropic.com/v1` | `claude-sonnet-5-5` | `sk-ant-...` |
-| OpenAI | `https://api.openai.com/v1` | `gpt-5.6-sol` | `sk-...` |
+| OpenAI | `https://api.openai.com/v1` | `gpt-6.2-sol` | `sk-...` |
 | Ollama (Custom) | `http://127.0.0.1:11434/v1` | `llama3.2` | blank or any placeholder |
 | Single-model proxy (Custom) | `https://your-proxy.example` | blank | blank, or Bearer token if you require auth |
 
