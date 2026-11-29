@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { AuthVariables, requireWorkspaceMember, requireWorkspaceOwner } from "./auth.js"
 import { decryptSecret, encryptSecret, secretLast4 } from "./crypto.js"
+import { listProviderModels } from "./modelOptions.js"
 import { readJsonBody } from "./request.js"
 import { supabaseAdmin } from "./supabase.js"
 
@@ -168,4 +169,34 @@ modelRoutes.put("/workspaces/:workspaceId/model", async (c) => {
   })
 
   return c.json(saved)
+})
+
+modelRoutes.post("/workspaces/:workspaceId/model/options", async (c) => {
+  const workspaceId = c.req.param("workspaceId")
+  await requireWorkspaceOwner(c.get("userId"), workspaceId, "Only the workspace owner can configure AI")
+
+  const body = await readJsonBody<{ baseUrl: unknown, apiKey: unknown }>(c)
+
+  if (typeof body.baseUrl !== "string") {
+    throw new HTTPException(400, { message: "baseUrl must be a string" })
+  }
+
+  if (body.apiKey !== undefined && typeof body.apiKey !== "string") {
+    throw new HTTPException(400, { message: "apiKey must be a string" })
+  }
+
+  const baseUrl = parseBaseUrl(body.baseUrl)
+  let apiKey = body.apiKey?.trim() ?? ""
+
+  if (apiKey === "") {
+    const row = await getWorkspaceModelRow(workspaceId)
+
+    if (row && row.base_url === baseUrl) {
+      apiKey = decryptSecret(row.api_key_ciphertext)
+    }
+  }
+
+  const models = await listProviderModels({ baseUrl, apiKey })
+
+  return c.json({ models })
 })

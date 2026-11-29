@@ -1,4 +1,5 @@
 import { apiFetch } from "utils/Api"
+import type { ModelOption } from "utils/ModelPresets"
 
 export interface WorkspaceModelPublic {
   baseUrl: string
@@ -17,6 +18,16 @@ export function saveWorkspaceModel(
 ): Promise<WorkspaceModelPublic> {
   return apiFetch(`/api/workspaces/${workspaceId}/model`, {
     method: "PUT",
+    body: JSON.stringify(input),
+  })
+}
+
+export function listWorkspaceModelOptions(
+  workspaceId: string,
+  input: { baseUrl: string, apiKey?: string },
+): Promise<{ models: ModelOption[] }> {
+  return apiFetch(`/api/workspaces/${workspaceId}/model/options`, {
+    method: "POST",
     body: JSON.stringify(input),
   })
 }

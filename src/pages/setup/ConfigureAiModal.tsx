@@ -1,20 +1,31 @@
-import { Button, Grid, Group, Modal, PasswordInput, Select, Text, TextInput, type SelectProps } from "@mantine/core"
+import { ActionIcon, Autocomplete, Button, Grid, Group, Loader, Modal, PasswordInput, Select, Text, TextInput, Tooltip, type SelectProps } from "@mantine/core"
 import { useForm } from "@mantine/form"
-import { useEffect, useState } from "react"
+import { useDebouncedValue } from "@mantine/hooks"
+import { IconRefresh } from "@tabler/icons-react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ProviderLogo } from "components/icons/ProviderLogos"
 import { Workspace } from "storage/database"
 import {
   DEFAULT_PROVIDER_ID,
+  type ModelOption,
   ProviderId,
+  buildModelSelectData,
   getProvider,
   isCustomProvider,
+  looksLikeProviderKey,
   matchPreset,
-  modelSelectData,
+  normalizeBaseUrl,
+  pickDefaultModel,
+  providerModels,
   providerSelectData,
   resolvePreset,
 } from "utils/ModelPresets"
 import notify from "utils/Notifications"
-import { getWorkspaceModel, saveWorkspaceModel } from "utils/WorkspaceModel"
+import { getWorkspaceModel, listWorkspaceModelOptions, saveWorkspaceModel } from "utils/WorkspaceModel"
+
+type ModelListStatus = "idle" | "loading" | "live" | "error"
+
+const API_KEY_DEBOUNCE_MS = 500
 
 interface ConfigureAiForm {
   providerId: string
@@ -54,6 +65,13 @@ function ConfigureAiModal({
   const [savedProviderId, setSavedProviderId] = useState<string | null>(null)
   const [savedBaseUrl, setSavedBaseUrl] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const [liveModels, setLiveModels] = useState<ModelOption[] | null>(null)
+  const [modelListStatus, setModelListStatus] = useState<ModelListStatus>("idle")
+  const [modelListError, setModelListError] = useState<string | null>(null)
+  const [modelSearch, setModelSearch] = useState("")
+  const modelChosen = useRef(false)
+  const customListRequest = useRef(0)
 
   const form = useForm<ConfigureAiForm>({
     initialValues: defaultForm(),
@@ -61,19 +79,46 @@ function ConfigureAiModal({
 
   const custom = isCustomProvider(form.values.providerId)
   const provider = getProvider(form.values.providerId)
+  const providerChanged = savedProviderId !== null && savedProviderId !== form.values.providerId
+  const keepSavedKey = Boolean(apiKeyLast4) && !providerChanged
+  const [debouncedApiKey] = useDebouncedValue(form.values.apiKey.trim(), API_KEY_DEBOUNCE_MS)
+  const typedKeyUsable = looksLikeProviderKey(form.values.providerId, debouncedApiKey)
+  const listingKey = typedKeyUsable ? debouncedApiKey : ""
+  const shouldListModels = openedModal
+    && loaded
+    && provider !== undefined
+    && (typedKeyUsable || (keepSavedKey && debouncedApiKey === ""))
+
+  const resetModelList = () => {
+    customListRequest.current += 1
+    setLiveModels(null)
+    setModelListStatus("idle")
+    setModelListError(null)
+    setModelSearch("")
+  }
 
   useEffect(() => {
     if (!openedModal) {
       return
     }
 
+    let cancelled = false
+
     form.setValues(defaultForm())
+    form.clearErrors()
     setApiKeyLast4(null)
     setSavedProviderId(null)
     setSavedBaseUrl(null)
+    setLoaded(false)
+    resetModelList()
+    modelChosen.current = false
 
     getWorkspaceModel(workspace.id)
       .then((model) => {
+        if (cancelled) {
+          return
+        }
+
         setApiKeyLast4(model.apiKeyLast4)
 
         if (!model.configured) {
@@ -97,6 +142,7 @@ function ConfigureAiModal({
           return
         }
 
+        modelChosen.current = true
         form.setValues({
           providerId: matched.providerId,
           modelId: matched.modelId,
@@ -105,14 +151,112 @@ function ConfigureAiModal({
           apiKey: "",
         })
       })
-      .catch((e) => notify.error("Failed to load workspace model.", e))
+      .catch((e) => {
+        if (!cancelled) {
+          notify.error("Failed to load workspace model.", e)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoaded(true)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openedModal, workspace.id])
 
-  const handleProviderChange = (next: string | null) => {
-    if (!next) {
+  useEffect(() => {
+    if (!shouldListModels || !provider) {
       return
     }
+
+    let cancelled = false
+    const providerId = provider.id
+
+    setModelListStatus("loading")
+    setModelListError(null)
+
+    listWorkspaceModelOptions(workspace.id, {
+      baseUrl: provider.baseUrl,
+      apiKey: listingKey || undefined,
+    })
+      .then(({ models }) => {
+        if (cancelled) {
+          return
+        }
+
+        setLiveModels(models)
+        setModelListStatus("live")
+
+        const current = form.getValues().modelId
+
+        if (!modelChosen.current && models.length > 0 && !models.some((model) => model.id === current)) {
+          form.setFieldValue("modelId", pickDefaultModel(providerId, models))
+        }
+      })
+      .catch((e) => {
+        if (cancelled) {
+          return
+        }
+
+        setLiveModels(null)
+        setModelListStatus("error")
+        setModelListError(e instanceof Error ? e.message : null)
+      })
+
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldListModels, provider?.id, listingKey, workspace.id])
+
+  const handleLoadCustomModels = async () => {
+    const baseUrl = form.values.baseUrl.trim()
+
+    if (baseUrl === "") {
+      form.setFieldError("baseUrl", "Enter a base URL")
+      return
+    }
+
+    const request = customListRequest.current + 1
+    customListRequest.current = request
+    setModelListStatus("loading")
+    setModelListError(null)
+
+    try {
+      const { models } = await listWorkspaceModelOptions(workspace.id, {
+        baseUrl,
+        apiKey: form.values.apiKey.trim() || undefined,
+      })
+
+      if (customListRequest.current !== request) {
+        return
+      }
+
+      setLiveModels(models)
+      setModelListStatus("live")
+    } catch (e) {
+      if (customListRequest.current !== request) {
+        return
+      }
+
+      setLiveModels(null)
+      setModelListStatus("error")
+      setModelListError(e instanceof Error ? e.message : null)
+    }
+  }
+
+  const handleProviderChange = (next: string | null) => {
+    if (!next || next === form.values.providerId) {
+      return
+    }
+
+    resetModelList()
+    modelChosen.current = false
+    form.clearErrors()
 
     if (isCustomProvider(next)) {
       const resolved = resolvePreset(form.values.providerId, form.values.modelId)
@@ -152,7 +296,7 @@ function ConfigureAiModal({
         return
       }
 
-      const baseUrlChanged = savedBaseUrl !== null && savedBaseUrl !== baseUrl.replace(/\/$/, "")
+      const baseUrlChanged = savedBaseUrl !== null && savedBaseUrl !== normalizeBaseUrl(baseUrl)
 
       if (values.apiKey.trim() === "" && apiKeyLast4 && baseUrlChanged) {
         form.setFieldError("apiKey", "Enter the API key again when changing the base URL")
@@ -186,9 +330,7 @@ function ConfigureAiModal({
       return
     }
 
-    const providerChanged = savedProviderId !== null && savedProviderId !== values.providerId
-
-    if (values.apiKey.trim() === "" && (!apiKeyLast4 || providerChanged)) {
+    if (values.apiKey.trim() === "" && !keepSavedKey) {
       form.setFieldError("apiKey", "Enter an API key")
       return
     }
@@ -211,8 +353,53 @@ function ConfigureAiModal({
     }
   }
 
-  const providerChanged = savedProviderId !== null && savedProviderId !== form.values.providerId
-  const keepSavedKey = Boolean(apiKeyLast4) && !providerChanged
+  const presetModels = useMemo(
+    () => providerModels(form.values.providerId, liveModels),
+    [form.values.providerId, liveModels],
+  )
+  const modelData = useMemo(
+    () => buildModelSelectData(presetModels, form.values.modelId, modelSearch),
+    [presetModels, form.values.modelId, modelSearch],
+  )
+  const listedModelIds = useMemo(() => new Set(presetModels.map((model) => model.id)), [presetModels])
+  const usingLiveModels = modelListStatus === "live" && liveModels !== null && liveModels.length > 0
+  const listingModels = modelListStatus === "loading"
+
+  const renderModelOption: SelectProps["renderOption"] = ({ option }) => {
+    if (!listedModelIds.has(option.value) && option.value !== form.values.modelId) {
+      return <span>Use &ldquo;{option.value}&rdquo;</span>
+    }
+
+    return (
+      <Group gap={8} wrap="nowrap" justify="space-between" w="100%">
+        <span>{option.label}</span>
+        {option.label !== option.value && (
+          <Text span size="xs" c="dimmed" truncate>
+            {option.value}
+          </Text>
+        )}
+      </Group>
+    )
+  }
+
+  const presetModelDescription = listingModels
+    ? `Loading the latest models from ${provider?.label ?? "the provider"}...`
+    : usingLiveModels
+      ? `Live list from ${provider?.label ?? "the provider"}, newest first. You can also type any model ID.`
+      : modelListStatus === "error"
+        ? `Couldn't load the live list${modelListError ? ` (${modelListError})` : ""}. Showing common models; you can also type any model ID.`
+        : "Enter your API key to load the latest models, or type any model ID."
+
+  const customModelDescription = listingModels
+    ? "Loading models from this server..."
+    : modelListStatus === "error"
+      ? `Couldn't load models${modelListError ? ` (${modelListError})` : ""}. You can still type a model name.`
+      : usingLiveModels
+        ? "Suggestions loaded from this server."
+        : modelListStatus === "live"
+          ? "This server did not list any models. You can still type a model name."
+          : undefined
+
   const apiKeyPlaceholder = keepSavedKey
     ? `Saved key ending in ${apiKeyLast4}`
     : custom
@@ -253,9 +440,29 @@ function ConfigureAiModal({
             <Grid.Col span={12}>
               <Select
                 label="Model"
-                data={modelSelectData(form.values.providerId)}
+                description={presetModelDescription}
+                data={modelData}
+                value={form.values.modelId}
+                onChange={(next) => {
+                  if (!next) {
+                    return
+                  }
+
+                  modelChosen.current = true
+                  form.setFieldValue("modelId", next)
+                  form.clearFieldError("modelId")
+                }}
+                error={form.errors.modelId}
+                searchable
+                selectFirstOptionOnChange
+                searchValue={modelSearch}
+                onSearchChange={setModelSearch}
+                onFocus={(event) => event.currentTarget.select()}
                 allowDeselect={false}
-                {...form.getInputProps("modelId")}
+                nothingFoundMessage="No matching models"
+                maxDropdownHeight={260}
+                renderOption={renderModelOption}
+                rightSection={listingModels ? <Loader size={14} /> : undefined}
               />
             </Grid.Col>
           )}
@@ -271,9 +478,25 @@ function ConfigureAiModal({
               </Grid.Col>
 
               <Grid.Col span={12}>
-                <TextInput
+                <Autocomplete
                   label="Model"
+                  description={customModelDescription}
                   placeholder="optional if your server ignores it"
+                  data={(liveModels ?? []).map((model) => model.id)}
+                  maxDropdownHeight={260}
+                  rightSection={listingModels ? <Loader size={14} /> : (
+                    <Tooltip label="Load models from this server" withArrow>
+                      <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        aria-label="Load models from this server"
+                        onClick={handleLoadCustomModels}
+                      >
+                        <IconRefresh size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                  rightSectionPointerEvents="all"
                   {...form.getInputProps("model")}
                 />
               </Grid.Col>
