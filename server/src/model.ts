@@ -133,6 +133,36 @@ export async function upsertWorkspaceModel(
   return toPublicModel(data)
 }
 
+export async function deleteWorkspaceModel(workspaceId: string): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("workspace_model")
+    .delete()
+    .eq("workspace_id", workspaceId)
+
+  if (error) {
+    throw new HTTPException(500, { message: "Failed to remove workspace model" })
+  }
+}
+
+export async function clearWorkspaceModelKey(workspaceId: string): Promise<WorkspaceModelPublic> {
+  const { data, error } = await supabaseAdmin
+    .from("workspace_model")
+    .update({
+      api_key_ciphertext: encryptSecret(""),
+      api_key_last4: "",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("workspace_id", workspaceId)
+    .select("workspace_id, base_url, model, api_key_ciphertext, api_key_last4")
+    .maybeSingle()
+
+  if (error) {
+    throw new HTTPException(500, { message: "Failed to remove the API key" })
+  }
+
+  return data ? toPublicModel(data) : emptyModelConfig()
+}
+
 export const modelRoutes = new Hono<{ Variables: AuthVariables }>()
 
 modelRoutes.get("/workspaces/:workspaceId/model", async (c) => {
@@ -199,4 +229,20 @@ modelRoutes.post("/workspaces/:workspaceId/model/options", async (c) => {
   const models = await listProviderModels({ baseUrl, apiKey })
 
   return c.json({ models })
+})
+
+modelRoutes.delete("/workspaces/:workspaceId/model", async (c) => {
+  const workspaceId = c.req.param("workspaceId")
+  await requireWorkspaceOwner(c.get("userId"), workspaceId, "Only the workspace owner can configure AI")
+
+  await deleteWorkspaceModel(workspaceId)
+
+  return c.json(emptyModelConfig())
+})
+
+modelRoutes.delete("/workspaces/:workspaceId/model/key", async (c) => {
+  const workspaceId = c.req.param("workspaceId")
+  await requireWorkspaceOwner(c.get("userId"), workspaceId, "Only the workspace owner can configure AI")
+
+  return c.json(await clearWorkspaceModelKey(workspaceId))
 })

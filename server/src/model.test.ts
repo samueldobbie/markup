@@ -14,6 +14,7 @@ vi.mock("./modelOptions.js", () => ({ listProviderModels: vi.fn() }))
 vi.mock("./supabase.js", () => ({ supabaseAdmin: { from: vi.fn() } }))
 
 let savedRow: Record<string, string> | null
+let writes: Array<{ op: string, workspaceId: string, values?: Record<string, string> }>
 
 function listOptions(body: unknown) {
   return modelRoutes.request("/workspaces/w1/model/options", {
@@ -36,10 +37,29 @@ beforeEach(() => {
 
   vi.mocked(requireWorkspaceOwner).mockResolvedValue(undefined)
   vi.mocked(listProviderModels).mockResolvedValue([{ id: "m1", label: "Model 1" }])
+  writes = []
   vi.mocked(supabaseAdmin.from).mockImplementation((() => ({
     select: () => ({
       eq: () => ({
         maybeSingle: async () => ({ data: savedRow, error: null }),
+      }),
+    }),
+    delete: () => ({
+      eq: async (_column: string, workspaceId: string) => {
+        writes.push({ op: "delete", workspaceId })
+        savedRow = null
+        return { error: null }
+      },
+    }),
+    update: (values: Record<string, string>) => ({
+      eq: (_column: string, workspaceId: string) => ({
+        select: () => ({
+          maybeSingle: async () => {
+            writes.push({ op: "update", workspaceId, values })
+            savedRow = savedRow ? { ...savedRow, ...values } : null
+            return { data: savedRow, error: null }
+          },
+        }),
       }),
     }),
   })) as never)
@@ -86,5 +106,48 @@ describe("POST /workspaces/:workspaceId/model/options", () => {
 
     expect((await listOptions({ baseUrl: "https://api.openai.com/v1" })).status).toBe(403)
     expect(listProviderModels).not.toHaveBeenCalled()
+  })
+})
+
+describe("DELETE /workspaces/:workspaceId/model", () => {
+  it("removes the workspace model and reports it as unconfigured", async () => {
+    const response = await modelRoutes.request("/workspaces/w1/model", { method: "DELETE" })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ configured: false, apiKeyLast4: null })
+    expect(writes).toEqual([{ op: "delete", workspaceId: "w1" }])
+  })
+
+  it("is limited to the workspace owner", async () => {
+    const { HTTPException } = await import("hono/http-exception")
+    vi.mocked(requireWorkspaceOwner).mockRejectedValue(new HTTPException(403, { message: "no" }))
+
+    expect((await modelRoutes.request("/workspaces/w1/model", { method: "DELETE" })).status).toBe(403)
+    expect((await modelRoutes.request("/workspaces/w1/model/key", { method: "DELETE" })).status).toBe(403)
+    expect(writes).toEqual([])
+  })
+})
+
+describe("DELETE /workspaces/:workspaceId/model/key", () => {
+  it("clears only the key and keeps the endpoint and model", async () => {
+    const response = await modelRoutes.request("/workspaces/w1/model/key", { method: "DELETE" })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      baseUrl: "https://api.anthropic.com/v1",
+      model: "claude-saved",
+      apiKeyLast4: "",
+      configured: true,
+    })
+    expect(writes).toHaveLength(1)
+    expect(writes[0].values).toMatchObject({ api_key_ciphertext: "enc:", api_key_last4: "" })
+  })
+
+  it("reports an unconfigured workspace when nothing is saved", async () => {
+    savedRow = null
+
+    const response = await modelRoutes.request("/workspaces/w1/model/key", { method: "DELETE" })
+
+    expect(await response.json()).toMatchObject({ configured: false })
   })
 })

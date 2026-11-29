@@ -1,7 +1,7 @@
-import { ActionIcon, Autocomplete, Button, Grid, Group, Loader, Modal, PasswordInput, Select, Text, TextInput, Tooltip, type SelectProps } from "@mantine/core"
+import { ActionIcon, Anchor, Autocomplete, Button, Grid, Group, Input, Loader, Modal, Paper, PasswordInput, Select, Text, TextInput, ThemeIcon, Tooltip, type SelectProps } from "@mantine/core"
 import { useForm } from "@mantine/form"
 import { useDebouncedValue } from "@mantine/hooks"
-import { IconRefresh } from "@tabler/icons-react"
+import { IconCheck, IconRefresh } from "@tabler/icons-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ProviderLogo } from "components/icons/ProviderLogos"
 import { Workspace } from "storage/database"
@@ -21,7 +21,15 @@ import {
   resolvePreset,
 } from "utils/ModelPresets"
 import notify from "utils/Notifications"
-import { getWorkspaceModel, listWorkspaceModelOptions, saveWorkspaceModel } from "utils/WorkspaceModel"
+import {
+  clearWorkspaceModelKey,
+  deleteWorkspaceModel,
+  getWorkspaceModel,
+  listWorkspaceModelOptions,
+  saveWorkspaceModel,
+} from "utils/WorkspaceModel"
+
+type SavedKeyMode = "saved" | "replacing" | "removing"
 
 type ModelListStatus = "idle" | "loading" | "live" | "error"
 
@@ -66,6 +74,8 @@ function ConfigureAiModal({
   const [savedBaseUrl, setSavedBaseUrl] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [savedKeyMode, setSavedKeyMode] = useState<SavedKeyMode>("saved")
+  const [removingKey, setRemovingKey] = useState(false)
   const [liveModels, setLiveModels] = useState<ModelOption[] | null>(null)
   const [modelListStatus, setModelListStatus] = useState<ModelListStatus>("idle")
   const [modelListError, setModelListError] = useState<string | null>(null)
@@ -94,7 +104,6 @@ function ConfigureAiModal({
     setLiveModels(null)
     setModelListStatus("idle")
     setModelListError(null)
-    setModelSearch("")
   }
 
   useEffect(() => {
@@ -110,6 +119,7 @@ function ConfigureAiModal({
     setSavedProviderId(null)
     setSavedBaseUrl(null)
     setLoaded(false)
+    setSavedKeyMode("saved")
     resetModelList()
     modelChosen.current = false
 
@@ -257,6 +267,7 @@ function ConfigureAiModal({
     resetModelList()
     modelChosen.current = false
     form.clearErrors()
+    setSavedKeyMode("saved")
 
     if (isCustomProvider(next)) {
       const resolved = resolvePreset(form.values.providerId, form.values.modelId)
@@ -299,6 +310,7 @@ function ConfigureAiModal({
       const baseUrlChanged = savedBaseUrl !== null && savedBaseUrl !== normalizeBaseUrl(baseUrl)
 
       if (values.apiKey.trim() === "" && apiKeyLast4 && baseUrlChanged) {
+        setSavedKeyMode("replacing")
         form.setFieldError("apiKey", "Enter the API key again when changing the base URL")
         return
       }
@@ -364,6 +376,7 @@ function ConfigureAiModal({
   const listedModelIds = useMemo(() => new Set(presetModels.map((model) => model.id)), [presetModels])
   const usingLiveModels = modelListStatus === "live" && liveModels !== null && liveModels.length > 0
   const listingModels = modelListStatus === "loading"
+  const modelLocked = !custom && !keepSavedKey && form.values.apiKey.trim() === ""
 
   const renderModelOption: SelectProps["renderOption"] = ({ option }) => {
     if (!listedModelIds.has(option.value) && option.value !== form.values.modelId) {
@@ -382,13 +395,15 @@ function ConfigureAiModal({
     )
   }
 
-  const presetModelDescription = listingModels
+  const presetModelDescription = modelLocked
+    ? "Enter your API key above to choose a model."
+    : listingModels
     ? `Loading the latest models from ${provider?.label ?? "the provider"}...`
     : usingLiveModels
       ? `Live list from ${provider?.label ?? "the provider"}, newest first. You can also type any model ID.`
       : modelListStatus === "error"
         ? `Couldn't load the live list${modelListError ? ` (${modelListError})` : ""}. Showing common models; you can also type any model ID.`
-        : "Enter your API key above to load the latest models, or type any model ID."
+        : "Showing common models; you can also type any model ID."
 
   const customModelDescription = listingModels
     ? "Loading models from this server..."
@@ -400,8 +415,41 @@ function ConfigureAiModal({
           ? "This server did not list any models. You can still type a model name."
           : undefined
 
+  const handleKeepSavedKey = () => {
+    form.setFieldValue("apiKey", "")
+    form.clearFieldError("apiKey")
+    setSavedKeyMode("saved")
+  }
+
+  const handleRemoveKey = async () => {
+    setRemovingKey(true)
+
+    try {
+      if (custom) {
+        await clearWorkspaceModelKey(workspace.id)
+        notify.success("API key removed.")
+      } else {
+        await deleteWorkspaceModel(workspace.id)
+        setSavedProviderId(null)
+        setSavedBaseUrl(null)
+        notify.success("API key removed. AI is off for this workspace until you save a new key.")
+      }
+
+      setApiKeyLast4(null)
+      setSavedKeyMode("saved")
+      form.setFieldValue("apiKey", "")
+      resetModelList()
+    } catch (e) {
+      notify.error("Failed to remove the API key.", e instanceof Error ? e : undefined)
+    } finally {
+      setRemovingKey(false)
+    }
+  }
+
+  const showSavedKey = keepSavedKey && savedKeyMode !== "replacing"
+
   const apiKeyPlaceholder = keepSavedKey
-    ? `Saved key ending in ${apiKeyLast4}`
+    ? "Enter a new key"
     : custom
       ? "optional"
       : provider?.apiKeyPlaceholder ?? "sk-..."
@@ -447,18 +495,81 @@ function ConfigureAiModal({
           )}
 
           <Grid.Col span={12}>
-            <PasswordInput
-              label="API key"
-              placeholder={apiKeyPlaceholder}
-              description={
-                keepSavedKey
-                  ? "Leave blank to keep the saved key."
-                  : custom
-                    ? undefined
-                    : "Stored encrypted for this workspace."
-              }
-              {...form.getInputProps("apiKey")}
-            />
+            {showSavedKey ? (
+              <Input.Wrapper label="API key">
+                <Paper withBorder radius="sm" px="sm" py={8} mt={4}>
+                  {savedKeyMode === "removing" ? (
+                    <Group justify="space-between" wrap="nowrap" gap="sm">
+                      <Text size="sm">
+                        {custom
+                          ? "Remove the saved key? Requests will be sent without one."
+                          : "Remove the saved key? AI will be turned off for this workspace."}
+                      </Text>
+                      <Group gap={6} wrap="nowrap">
+                        <Button size="compact-sm" color="red" loading={removingKey} onClick={handleRemoveKey}>
+                          Remove
+                        </Button>
+                        <Button
+                          size="compact-sm"
+                          variant="default"
+                          disabled={removingKey}
+                          onClick={() => setSavedKeyMode("saved")}
+                        >
+                          Cancel
+                        </Button>
+                      </Group>
+                    </Group>
+                  ) : (
+                    <Group justify="space-between" wrap="nowrap" gap="sm">
+                      <Group gap={8} wrap="nowrap">
+                        <ThemeIcon size="sm" radius="xl" color="teal" variant="light">
+                          <IconCheck size={12} />
+                        </ThemeIcon>
+                        <Text size="sm">
+                          Key saved
+                          <Text span c="dimmed" ff="monospace"> ••••{apiKeyLast4}</Text>
+                        </Text>
+                      </Group>
+                      <Group gap={6} wrap="nowrap">
+                        <Button size="compact-sm" variant="default" onClick={() => setSavedKeyMode("replacing")}>
+                          Replace
+                        </Button>
+                        <Button
+                          size="compact-sm"
+                          variant="subtle"
+                          color="red"
+                          onClick={() => setSavedKeyMode("removing")}
+                        >
+                          Remove
+                        </Button>
+                      </Group>
+                    </Group>
+                  )}
+                </Paper>
+              </Input.Wrapper>
+            ) : (
+              <PasswordInput
+                label="API key"
+                placeholder={apiKeyPlaceholder}
+                description={
+                  keepSavedKey
+                    ? (
+                      <>
+                        Replaces the saved key ending in {apiKeyLast4} when you save.{" "}
+                        <Anchor component="button" type="button" size="xs" onClick={handleKeepSavedKey}>
+                          Keep saved key
+                        </Anchor>
+                      </>
+                    )
+                    : providerChanged && apiKeyLast4
+                      ? `The saved key belongs to another provider. Enter a key for ${provider?.label ?? "this server"}.`
+                      : custom
+                        ? undefined
+                        : "No key saved yet. Stored encrypted for this workspace."
+                }
+                {...form.getInputProps("apiKey")}
+              />
+            )}
           </Grid.Col>
 
           {!custom && (
@@ -467,7 +578,9 @@ function ConfigureAiModal({
                 label="Model"
                 description={presetModelDescription}
                 data={modelData}
-                value={form.values.modelId}
+                disabled={modelLocked}
+                placeholder={modelLocked ? "Enter an API key first" : "Select a model"}
+                value={modelLocked ? null : form.values.modelId}
                 onChange={(next) => {
                   if (!next) {
                     return

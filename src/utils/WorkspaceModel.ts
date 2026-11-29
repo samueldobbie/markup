@@ -31,3 +31,11 @@ export function listWorkspaceModelOptions(
     body: JSON.stringify(input),
   })
 }
+
+export function deleteWorkspaceModel(workspaceId: string): Promise<WorkspaceModelPublic> {
+  return apiFetch(`/api/workspaces/${workspaceId}/model`, { method: "DELETE" })
+}
+
+export function clearWorkspaceModelKey(workspaceId: string): Promise<WorkspaceModelPublic> {
+  return apiFetch(`/api/workspaces/${workspaceId}/model/key`, { method: "DELETE" })
+}

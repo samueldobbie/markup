@@ -26,7 +26,7 @@ To install and run Markup locally:
 1. Run the web app and API: `pnpm dev` and `pnpm dev:api`
 1. Open Markup in your web browser at `http://localhost:3000`
 
-To use AI suggestions, open a workspace, click **Configure AI**, and pick Claude or OpenAI (or **Custom** for a local / OpenAI-compatible server). Once an API key is entered, the model picker loads the provider's current models live (newest first), so new models show up without updating Markup; you can also type any model ID. A short built-in list is only used before a key is entered or if the provider's list cannot be loaded. Highlighting text in the annotate view will suggest an entity and attributes. The **Suggested** tab asks the same model for document-level annotations you can accept or dismiss.
+To use AI suggestions, open a workspace, click **Configure AI**, and pick Claude or OpenAI (or **Custom** for a local / OpenAI-compatible server). Once an API key is entered, the model picker loads the provider's current models live (newest first), so new models show up without updating Markup; you can also type any model ID. The model picker stays locked until a key is entered or saved, and a short built-in list is only used if the provider's list cannot be loaded. A saved key is shown by its last four characters and can be replaced or removed from the same dialog; removing it on Claude or OpenAI turns AI off for the workspace. Highlighting text in the annotate view will suggest an entity and attributes. The **Suggested** tab asks the same model for document-level annotations you can accept or dismiss.
 
 # Custom AI endpoints
 
