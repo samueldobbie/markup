@@ -30,8 +30,6 @@ export const useTutorialStore = create<TutorialStore>()(
   ),
 )
 
-// The step is derived from what the user has actually done, so it can't drift
-// out of sync with the annotation flow (e.g. picking an entity before any text).
 export function useTutorialStep(): TutorialStep | null {
   const active = useTutorialStore((s) => s.active)
   const hasSelection = useAnnotateStore((s) => s.proposedAnnotation !== null)

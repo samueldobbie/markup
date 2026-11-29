@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Collapse, Tooltip, UnstyledButton } from "@mantine/core"
+import { ActionIcon, Collapse, Tooltip, UnstyledButton } from "@mantine/core"
 import { IconChevronDown } from "@tabler/icons-react"
 import clsx from "clsx"
 import { MouseEvent, ReactNode, useId } from "react"
@@ -61,7 +61,7 @@ function AnnotationCard({ text, colour, attributes, expanded, onToggle, selected
           <Collapse in={open} id={attributesId}>
             <dl className={classes.attributes}>
               {names.map((name) => (
-                <div key={name} style={{ display: "contents" }}>
+                <div key={name} className={classes.attribute}>
                   <dt className={classes.attributeName}>
                     {name}
                   </dt>
@@ -88,16 +88,21 @@ function AnnotationCard({ text, colour, attributes, expanded, onToggle, selected
 interface ActionProps {
   label: string
   icon: ReactNode
+  tone?: "danger"
+  active?: boolean
   onClick: () => void
 }
 
-function AnnotationCardAction({ label, icon, onClick }: ActionProps) {
+function AnnotationCardAction({ label, icon, tone, active, onClick }: ActionProps) {
   return (
-    <Tooltip label={label} withArrow openDelay={300}>
+    <Tooltip label={label} position="top-end" withArrow arrowPosition="center" openDelay={300}>
       <ActionIcon
         variant="transparent"
         className={classes.action}
         aria-label={label}
+        aria-pressed={active}
+        data-tone={tone}
+        data-active={active || undefined}
         onClick={(event: MouseEvent) => {
           event.stopPropagation()
           onClick()
@@ -111,27 +116,23 @@ function AnnotationCardAction({ label, icon, onClick }: ActionProps) {
 
 interface FooterButtonProps {
   icon: ReactNode
-  emphasised?: boolean
+  primary?: boolean
   onClick: () => void
   children: ReactNode
 }
 
-function AnnotationCardFooterButton({ icon, emphasised, onClick, children }: FooterButtonProps) {
+function AnnotationCardFooterButton({ icon, primary, onClick, children }: FooterButtonProps) {
   return (
-    <Button
-      size="compact-sm"
-      variant="transparent"
-      fz={13}
-      fw={emphasised ? 700 : 500}
-      className={classes.footerButton}
-      leftSection={icon}
+    <UnstyledButton
+      className={clsx(classes.footerButton, primary && classes.footerButtonPrimary)}
       onClick={(event: MouseEvent) => {
         event.stopPropagation()
         onClick()
       }}
     >
+      {icon}
       {children}
-    </Button>
+    </UnstyledButton>
   )
 }
 

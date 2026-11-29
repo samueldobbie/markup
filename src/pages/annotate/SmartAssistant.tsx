@@ -376,27 +376,27 @@ function SmartAssistant({ workspace, guideline, guidelineReady, setSuggestionCou
                       actions={
                         <AnnotationCardAction
                           label="Dismiss suggestion"
-                          icon={<IconX size={18} />}
+                          icon={<IconX size={19} stroke={2} />}
                           onClick={() => dismissSuggestion(suggestion.id)}
                         />
                       }
                       footer={
-                        <Group grow gap={4} wrap="nowrap">
+                        <>
                           <AnnotationCardFooterButton
-                            icon={<IconPencil size={15} />}
+                            icon={<IconPencil size={15} stroke={2} />}
                             onClick={() => reviewSuggestion(suggestion)}
                           >
                             Edit
                           </AnnotationCardFooterButton>
 
                           <AnnotationCardFooterButton
-                            emphasised
+                            primary
                             icon={<IconCheck size={15} stroke={2.5} />}
                             onClick={() => acceptSuggestions([suggestion])}
                           >
                             Accept
                           </AnnotationCardFooterButton>
-                        </Group>
+                        </>
                       }
                     />
                   </Grid.Col>

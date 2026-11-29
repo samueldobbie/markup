@@ -189,13 +189,15 @@ function Output({ workspace }: SectionProps) {
                                   <>
                                     <AnnotationCardAction
                                       label="Edit annotation"
-                                      icon={<IconPencil size={18} />}
+                                      icon={<IconPencil size={19} stroke={2} />}
+                                      active={editingAnnotation?.id === annotation.id}
                                       onClick={() => startEditingAnnotation(annotation)}
                                     />
 
                                     <AnnotationCardAction
                                       label="Delete annotation"
-                                      icon={<IconTrash size={18} />}
+                                      icon={<IconTrash size={19} stroke={2} />}
+                                      tone="danger"
                                       onClick={() => deleteAnnotation(annotation)}
                                     />
                                   </>

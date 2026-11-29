@@ -13,8 +13,8 @@ interface Props {
 
 function EntitySection({ id, entity, count, expanded, onToggle, children }: Props) {
   return (
-    <div>
-      <Grid.Col span={12}>
+    <div style={{ marginBottom: 12 }}>
+      <Grid.Col span={12} pb={2}>
         <UnstyledButton
           w="100%"
           aria-expanded={expanded}

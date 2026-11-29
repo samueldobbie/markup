@@ -50,7 +50,6 @@ function Annotate() {
   }, [id])
 
   useEffect(() => {
-    // Start the tutorial automatically in demo workspaces; elsewhere it's opt-in
     const isDemoWorkspace = id !== undefined && DEMO_IDS.includes(id)
     setTutorialActive(isDemoWorkspace && !useTutorialStore.getState().completed)
 

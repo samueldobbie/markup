@@ -1,9 +1,10 @@
 .card {
   --card-ink: #25262b;
-  --card-ink-muted: rgba(37, 38, 43, 0.72);
+  --card-ink-muted: rgba(37, 38, 43, 0.82);
   --card-hover: rgba(37, 38, 43, 0.1);
   --card-active: rgba(37, 38, 43, 0.16);
 
+  container-type: inline-size;
   padding: 12px;
   border-radius: 8px;
   color: var(--card-ink);
@@ -19,9 +20,10 @@
   }
 }
 
-.selected {
-  outline: 2px solid var(--mantine-color-brand-4);
-  outline-offset: 2px;
+.card.selected {
+  box-shadow:
+    inset 0 0 0 2px var(--mantine-color-brand-5),
+    0 0 0 3px color-mix(in srgb, var(--mantine-color-brand-4) 45%, transparent);
 }
 
 .header {
@@ -33,35 +35,36 @@
 .text {
   flex: 1;
   min-width: 0;
-  padding-top: 3px;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   user-select: none;
 }
 
 .actions {
   display: flex;
   flex-shrink: 0;
-  gap: 4px;
-  margin: -2px -4px 0 0;
+  gap: 6px;
+  margin: -6px -7px -5px 0;
 }
 
 .card .action {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
   border-radius: 6px;
   color: var(--card-ink);
   background-color: transparent;
 
   @mixin hover {
+    color: var(--card-ink);
     background-color: var(--card-hover);
   }
 
   &:active {
+    color: var(--card-ink);
     background-color: var(--card-active);
   }
 
@@ -71,22 +74,41 @@
   }
 }
 
-.toggle {
+.card .action[data-active] {
+  color: #ffffff;
+  background-color: var(--mantine-color-brand-6);
+}
+
+.card .action[data-tone="danger"] {
+  @mixin hover {
+    color: #8f1414;
+    background-color: rgba(201, 42, 42, 0.24);
+  }
+
+  &:active {
+    color: #8f1414;
+    background-color: rgba(201, 42, 42, 0.34);
+  }
+}
+
+.card .toggle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   margin-top: 8px;
-  padding: 3px 10px 3px 6px;
+  padding: 4px 12px 4px 7px;
   border-radius: 999px;
-  background-color: rgba(37, 38, 43, 0.08);
+  background-color: rgba(37, 38, 43, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(37, 38, 43, 0.14);
   color: var(--card-ink);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 20px;
   user-select: none;
 
   @mixin hover {
-    background-color: var(--card-active);
+    background-color: rgba(37, 38, 43, 0.24);
+    box-shadow: inset 0 0 0 1px rgba(37, 38, 43, 0.4);
   }
 
   &:focus-visible {
@@ -106,49 +128,116 @@
 
 .attributes {
   display: grid;
-  grid-template-columns: fit-content(45%) minmax(0, 1fr);
-  gap: 6px 12px;
+  grid-template-columns: minmax(min-content, min(38%, 108px)) minmax(0, 1fr);
+  gap: 8px 10px;
   margin: 8px 0 0;
   padding: 8px 10px;
   border-radius: 6px;
-  background-color: rgba(255, 255, 255, 0.55);
+  background-color: rgba(255, 255, 255, 0.5);
   font-size: 13px;
   line-height: 1.4;
+}
+
+.attribute {
+  display: contents;
 }
 
 .attributeName {
   margin: 0;
   color: var(--card-ink-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .attributeValue {
   margin: 0;
   font-weight: 500;
   color: var(--card-ink);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .footer {
+  display: flex;
+  gap: 6px;
   margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(37, 38, 43, 0.14);
 }
 
 .card .footerButton {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(37, 38, 43, 0.18);
   color: var(--card-ink);
-  background-color: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
 
   @mixin hover {
-    background-color: var(--card-hover);
+    background-color: rgba(255, 255, 255, 0.9);
+    box-shadow: inset 0 0 0 1px rgba(37, 38, 43, 0.4);
   }
 
   &:active {
-    background-color: var(--card-active);
+    background-color: #ffffff;
   }
 
   &:focus-visible {
     outline: 2px solid var(--card-ink);
     outline-offset: 1px;
+  }
+}
+
+.card .footerButtonPrimary {
+  background-color: var(--mantine-color-brand-6);
+  box-shadow: none;
+  color: #ffffff;
+
+  @mixin hover {
+    background-color: #4a4da3;
+    box-shadow: none;
+  }
+
+  &:active {
+    background-color: #3f428f;
+  }
+}
+
+@container (max-width: 230px) {
+  .actions {
+    gap: 2px;
+    margin: -4px -5px -3px 0;
+  }
+
+  .card .action {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+  }
+
+  .attributes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .attributeName {
+    font-size: 12px;
+  }
+
+  .attribute:not(:last-child) .attributeValue {
+    margin-bottom: 10px;
+  }
+
+  .card .footerButton {
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 12.5px;
   }
 }
