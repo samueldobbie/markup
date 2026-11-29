@@ -388,7 +388,7 @@ function ConfigureAiModal({
       ? `Live list from ${provider?.label ?? "the provider"}, newest first. You can also type any model ID.`
       : modelListStatus === "error"
         ? `Couldn't load the live list${modelListError ? ` (${modelListError})` : ""}. Showing common models; you can also type any model ID.`
-        : "Enter your API key to load the latest models, or type any model ID."
+        : "Enter your API key above to load the latest models, or type any model ID."
 
   const customModelDescription = listingModels
     ? "Loading models from this server..."
@@ -436,6 +436,31 @@ function ConfigureAiModal({
             />
           </Grid.Col>
 
+          {custom && (
+            <Grid.Col span={12}>
+              <TextInput
+                label="Base URL"
+                placeholder="http://127.0.0.1:11434/v1"
+                {...form.getInputProps("baseUrl")}
+              />
+            </Grid.Col>
+          )}
+
+          <Grid.Col span={12}>
+            <PasswordInput
+              label="API key"
+              placeholder={apiKeyPlaceholder}
+              description={
+                keepSavedKey
+                  ? "Leave blank to keep the saved key."
+                  : custom
+                    ? undefined
+                    : "Stored encrypted for this workspace."
+              }
+              {...form.getInputProps("apiKey")}
+            />
+          </Grid.Col>
+
           {!custom && (
             <Grid.Col span={12}>
               <Select
@@ -468,55 +493,30 @@ function ConfigureAiModal({
           )}
 
           {custom && (
-            <>
-              <Grid.Col span={12}>
-                <TextInput
-                  label="Base URL"
-                  placeholder="http://127.0.0.1:11434/v1"
-                  {...form.getInputProps("baseUrl")}
-                />
-              </Grid.Col>
-
-              <Grid.Col span={12}>
-                <Autocomplete
-                  label="Model"
-                  description={customModelDescription}
-                  placeholder="optional if your server ignores it"
-                  data={(liveModels ?? []).map((model) => model.id)}
-                  maxDropdownHeight={260}
-                  rightSection={listingModels ? <Loader size={14} /> : (
-                    <Tooltip label="Load models from this server" withArrow>
-                      <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        aria-label="Load models from this server"
-                        onClick={handleLoadCustomModels}
-                      >
-                        <IconRefresh size={16} />
-                      </ActionIcon>
-                    </Tooltip>
-                  )}
-                  rightSectionPointerEvents="all"
-                  {...form.getInputProps("model")}
-                />
-              </Grid.Col>
-            </>
+            <Grid.Col span={12}>
+              <Autocomplete
+                label="Model"
+                description={customModelDescription}
+                placeholder="optional if your server ignores it"
+                data={(liveModels ?? []).map((model) => model.id)}
+                maxDropdownHeight={260}
+                rightSection={listingModels ? <Loader size={14} /> : (
+                  <Tooltip label="Load models from this server" withArrow>
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      aria-label="Load models from this server"
+                      onClick={handleLoadCustomModels}
+                    >
+                      <IconRefresh size={16} />
+                    </ActionIcon>
+                  </Tooltip>
+                )}
+                rightSectionPointerEvents="all"
+                {...form.getInputProps("model")}
+              />
+            </Grid.Col>
           )}
-
-          <Grid.Col span={12}>
-            <PasswordInput
-              label="API key"
-              placeholder={apiKeyPlaceholder}
-              description={
-                keepSavedKey
-                  ? "Leave blank to keep the saved key."
-                  : custom
-                    ? undefined
-                    : "Stored encrypted for this workspace."
-              }
-              {...form.getInputProps("apiKey")}
-            />
-          </Grid.Col>
 
           <Grid.Col span={12}>
             <Button type="submit" loading={saving}>
