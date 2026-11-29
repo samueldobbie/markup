@@ -1,9 +1,10 @@
-import { ActionIcon, Badge, Button, Card, Center, Collapse, ColorSwatch, Divider, Grid, Group, Loader, Menu, Text, Tooltip } from "@mantine/core"
+import { Badge, Button, Center, ColorSwatch, Grid, Group, Loader, Menu, Text } from "@mantine/core"
 import { IconCheck, IconChevronDown, IconPencil, IconRefresh, IconX } from "@tabler/icons-react"
 import { useEffect, useMemo, useState } from "react"
 import { Workspace, WorkspaceAnnotation, database } from "storage/database/Database"
 import { useAnnotateStore } from "storage/state/Annotate"
 import { useAnnotationSectionsStore } from "storage/state/AnnotationSections"
+import AnnotationCard, { AnnotationCardAction, AnnotationCardFooterButton } from "components/annotate/AnnotationCard"
 import EntitySection from "components/annotate/EntitySection"
 import { ApiError } from "utils/Api"
 import { DEMO_IDS } from "utils/Demo"
@@ -361,94 +362,43 @@ function SmartAssistant({ workspace, guideline, guidelineReady, setSuggestionCou
             >
               {items.map((suggestion) => {
                 const selected = pendingSuggestion?.id === suggestion.id
-                const attributes = Object.keys(suggestion.attributes)
                 const expanded = selected || openSuggestions[suggestion.id] === true
 
                 return (
                   <Grid.Col span={12} key={suggestion.id}>
-                    <Card
-                      radius={2}
-                      p="sm"
-                      style={{
-                        backgroundColor: entityColours[suggestion.entity] || "#e9ecef",
-                        color: "#333333",
-                        cursor: attributes.length > 0 ? "pointer" : "default",
-                        outline: selected ? "2px solid #1a1b1e" : undefined,
-                        outlineOffset: selected ? 2 : undefined,
-                      }}
-                      onClick={() => toggleSuggestion(suggestion.id)}
-                    >
-                      <Group justify="space-between" align="flex-start" wrap="nowrap" style={{ userSelect: "none" }}>
-                        <div>
-                          <Text>
-                            {suggestion.text}
-                          </Text>
-
-                          <Text c="dimmed" fz={12}>
-                            {attributes.length} attributes
-                          </Text>
-                        </div>
-
-                        <Tooltip label="Dismiss" withArrow>
-                          <ActionIcon
-                            color="dark"
-                            c="#333333"
-                            size="sm"
-                            aria-label="Dismiss suggestion"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              dismissSuggestion(suggestion.id)
-                            }}
+                    <AnnotationCard
+                      text={suggestion.text}
+                      colour={entityColours[suggestion.entity]}
+                      attributes={suggestion.attributes}
+                      expanded={expanded}
+                      selected={selected}
+                      onToggle={() => toggleSuggestion(suggestion.id)}
+                      actions={
+                        <AnnotationCardAction
+                          label="Dismiss suggestion"
+                          icon={<IconX size={18} />}
+                          onClick={() => dismissSuggestion(suggestion.id)}
+                        />
+                      }
+                      footer={
+                        <Group grow gap={4} wrap="nowrap">
+                          <AnnotationCardFooterButton
+                            icon={<IconPencil size={15} />}
+                            onClick={() => reviewSuggestion(suggestion)}
                           >
-                            <IconX size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
+                            Edit
+                          </AnnotationCardFooterButton>
 
-                      <Collapse in={expanded && attributes.length > 0} mt={10}>
-                        {attributes.map((attribute) => (
-                          <Text fz={12} component="div" key={attribute}>
-                            {attribute}
-                            <Text c="dimmed">
-                              {suggestion.attributes[attribute]}
-                            </Text>
-                          </Text>
-                        ))}
-                      </Collapse>
-
-                      <Divider my={8} color="rgba(51, 51, 51, 0.15)" />
-
-                      <Group grow gap={4} wrap="nowrap">
-                        <Button
-                          size="compact-xs"
-                          variant="subtle"
-                          color="dark"
-                          c="#333333"
-                          leftSection={<IconPencil size={13} />}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            reviewSuggestion(suggestion)
-                          }}
-                        >
-                          Edit
-                        </Button>
-
-                        <Button
-                          size="compact-xs"
-                          variant="subtle"
-                          color="dark"
-                          c="#333333"
-                          fw={600}
-                          leftSection={<IconCheck size={13} />}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            acceptSuggestions([suggestion])
-                          }}
-                        >
-                          Accept
-                        </Button>
-                      </Group>
-                    </Card>
+                          <AnnotationCardFooterButton
+                            emphasised
+                            icon={<IconCheck size={15} stroke={2.5} />}
+                            onClick={() => acceptSuggestions([suggestion])}
+                          >
+                            Accept
+                          </AnnotationCardFooterButton>
+                        </Group>
+                      }
+                    />
                   </Grid.Col>
                 )
               })}

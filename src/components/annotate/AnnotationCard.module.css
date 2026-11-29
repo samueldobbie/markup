@@ -1,0 +1,154 @@
+.card {
+  --card-ink: #25262b;
+  --card-ink-muted: rgba(37, 38, 43, 0.72);
+  --card-hover: rgba(37, 38, 43, 0.1);
+  --card-active: rgba(37, 38, 43, 0.16);
+
+  padding: 12px;
+  border-radius: 8px;
+  color: var(--card-ink);
+  box-shadow: inset 0 0 0 1px rgba(37, 38, 43, 0.08);
+  transition: box-shadow 120ms ease;
+}
+
+.interactive {
+  cursor: pointer;
+
+  @mixin hover {
+    box-shadow: inset 0 0 0 1px rgba(37, 38, 43, 0.22);
+  }
+}
+
+.selected {
+  outline: 2px solid var(--mantine-color-brand-4);
+  outline-offset: 2px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  padding-top: 3px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  margin: -2px -4px 0 0;
+}
+
+.card .action {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 6px;
+  color: var(--card-ink);
+  background-color: transparent;
+
+  @mixin hover {
+    background-color: var(--card-hover);
+  }
+
+  &:active {
+    background-color: var(--card-active);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--card-ink);
+    outline-offset: 1px;
+  }
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 999px;
+  background-color: rgba(37, 38, 43, 0.08);
+  color: var(--card-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  user-select: none;
+
+  @mixin hover {
+    background-color: var(--card-active);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--card-ink);
+    outline-offset: 1px;
+  }
+}
+
+.chevron {
+  flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+
+.chevronCollapsed {
+  transform: rotate(-90deg);
+}
+
+.attributes {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.55);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.attributeName {
+  margin: 0;
+  color: var(--card-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.attributeValue {
+  margin: 0;
+  font-weight: 500;
+  color: var(--card-ink);
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(37, 38, 43, 0.14);
+}
+
+.card .footerButton {
+  color: var(--card-ink);
+  background-color: transparent;
+
+  @mixin hover {
+    background-color: var(--card-hover);
+  }
+
+  &:active {
+    background-color: var(--card-active);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--card-ink);
+    outline-offset: 1px;
+  }
+}

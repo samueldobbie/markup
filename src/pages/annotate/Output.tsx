@@ -1,7 +1,7 @@
 import { useAnnotateStore } from "storage/state/Annotate"
 import { useAnnotationSectionsStore } from "storage/state/AnnotationSections"
-import { Box, Button, Card, Center, Collapse, Divider, Grid, Group, Menu, Modal, ScrollArea, SegmentedControl, Text } from "@mantine/core"
-import { IconDownload, IconPencil, IconView360, IconX } from "@tabler/icons-react"
+import { Box, Button, Card, Center, Divider, Grid, Group, Menu, Modal, ScrollArea, SegmentedControl, Text } from "@mantine/core"
+import { IconDownload, IconPencil, IconTrash, IconView360 } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { database, WorkspaceAnnotation } from "storage/database"
 import { SectionProps } from "./Annotate"
@@ -12,6 +12,7 @@ import notify from "utils/Notifications"
 import { DEMO_IDS } from "utils/Demo"
 import SmartAssistant from "./SmartAssistant"
 import EntitySection from "components/annotate/EntitySection"
+import AnnotationCard, { AnnotationCardAction } from "components/annotate/AnnotationCard"
 import { deleteAnnotation } from "utils/AnnotationHistory"
 
 const NO_COLLAPSED_ENTITIES: string[] = []
@@ -61,16 +62,6 @@ function Output({ workspace }: SectionProps) {
 
     setGroupedAnnotations(grouped)
   }, [annotations])
-
-  useEffect(() => {
-    annotations.forEach(annotation => {
-      if (!Object.keys(openAnnotations).includes(annotation.id)) {
-        const copy = { ...openAnnotations }
-        copy[annotation.id] = false
-        setOpenAnnotations(copy)
-      }
-    })
-  }, [annotations, openAnnotations])
 
   useEffect(() => {
     setGuidelineReady(false)
@@ -198,67 +189,34 @@ function Output({ workspace }: SectionProps) {
                         expanded={expanded}
                         onToggle={() => toggleEntity(workspace.id, entity)}
                       >
-                          {groupedAnnotations[entity].map((annotation, index) => (
-                            <Grid.Col span={12} key={index}>
-                              <Card
-                                radius={2}
-                                p="sm"
-                                style={{
-                                  backgroundColor: entityColours[annotation.entity],
-                                  color: "#333333",
-                                  cursor: "pointer",
-                                  outline: editingAnnotation?.id === annotation.id ? "2px solid #6F72E9" : undefined,
-                                }}
-                                onClick={() => {
-                                  const copy = { ...openAnnotations }
-                                  copy[annotation.id] = !copy[annotation.id]
-                                  setOpenAnnotations(copy)
-                                }}
-                              >
-                                <Grid>
-                                  <Grid.Col span={2}>
-                                    <IconX
-                                      size={16}
-                                      aria-label="Delete annotation"
-                                      onClick={(event) => {
-                                        event.stopPropagation()
-                                        deleteAnnotation(annotation)
-                                      }}
+                          {groupedAnnotations[entity].map((annotation) => (
+                            <Grid.Col span={12} key={annotation.id}>
+                              <AnnotationCard
+                                text={annotation.text}
+                                colour={entityColours[annotation.entity]}
+                                attributes={annotation.attributes}
+                                expanded={openAnnotations[annotation.id] === true}
+                                selected={editingAnnotation?.id === annotation.id}
+                                onToggle={() => setOpenAnnotations((current) => ({
+                                  ...current,
+                                  [annotation.id]: !current[annotation.id],
+                                }))}
+                                actions={
+                                  <>
+                                    <AnnotationCardAction
+                                      label="Edit annotation"
+                                      icon={<IconPencil size={18} />}
+                                      onClick={() => startEditingAnnotation(annotation)}
                                     />
 
-                                    <IconPencil
-                                      size={16}
-                                      aria-label="Edit annotation"
-                                      onClick={(event) => {
-                                        event.stopPropagation()
-                                        startEditingAnnotation(annotation)
-                                      }}
+                                    <AnnotationCardAction
+                                      label="Delete annotation"
+                                      icon={<IconTrash size={18} />}
+                                      onClick={() => deleteAnnotation(annotation)}
                                     />
-                                  </Grid.Col>
-
-                                  <Grid.Col span={10} style={{ userSelect: "none" }}>
-                                    <Text>
-                                      {annotation.text}
-                                    </Text>
-
-                                    <Text c="dimmed" fz={12} style={{ cursor: "pointer" }}>
-                                      {Object.keys(annotation.attributes).length} attributes
-                                    </Text>
-                                  </Grid.Col>
-                                </Grid>
-
-                                <Collapse in={Object.keys(annotation.attributes).length > 0 && openAnnotations[annotation.id]} mt={10}>
-                                  {Object.keys(annotation.attributes).map((attributeType, index) => (
-                                    <Text fz={12} component="div" key={index}>
-                                      {attributeType}
-
-                                      <Text c="dimmed">
-                                        {annotation.attributes[attributeType]}
-                                      </Text>
-                                    </Text>
-                                  ))}
-                                </Collapse>
-                              </Card>
+                                  </>
+                                }
+                              />
                             </Grid.Col>
                           ))}
                       </EntitySection>
