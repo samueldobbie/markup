@@ -1,7 +1,7 @@
 import { useAnnotateStore } from "storage/state/Annotate"
 import { useAnnotationSectionsStore } from "storage/state/AnnotationSections"
-import { Box, Button, Card, Center, Collapse, Divider, Grid, Group, Menu, Modal, ScrollArea, SegmentedControl, Text, UnstyledButton } from "@mantine/core"
-import { IconChevronDown, IconDownload, IconPencil, IconView360, IconX } from "@tabler/icons-react"
+import { Box, Button, Card, Center, Collapse, Divider, Grid, Group, Menu, Modal, ScrollArea, SegmentedControl, Text } from "@mantine/core"
+import { IconDownload, IconPencil, IconView360, IconX } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { database, WorkspaceAnnotation } from "storage/database"
 import { SectionProps } from "./Annotate"
@@ -11,6 +11,7 @@ import { exportStandoffAnnotations } from "./ExportStandoffAnnotations"
 import notify from "utils/Notifications"
 import { DEMO_IDS } from "utils/Demo"
 import SmartAssistant from "./SmartAssistant"
+import EntitySection from "components/annotate/EntitySection"
 import { deleteAnnotation } from "utils/AnnotationHistory"
 
 const NO_COLLAPSED_ENTITIES: string[] = []
@@ -186,40 +187,17 @@ function Output({ workspace }: SectionProps) {
 
                 {
                   Object.keys(groupedAnnotations).map((entity, index) => {
-                    const sectionId = `annotation-section-${index}`
                     const expanded = !collapsedEntities.includes(entity) || editingAnnotation?.entity === entity
 
                     return (
-                      <div key={entity}>
-                        <Grid.Col span={12}>
-                          <UnstyledButton
-                            w="100%"
-                            aria-expanded={expanded}
-                            aria-controls={sectionId}
-                            onClick={() => toggleEntity(workspace.id, entity)}
-                          >
-                            <Group gap={6} wrap="nowrap">
-                              <IconChevronDown
-                                size={16}
-                                style={{
-                                  flexShrink: 0,
-                                  transform: expanded ? undefined : "rotate(-90deg)",
-                                  transition: "transform 150ms ease",
-                                }}
-                              />
-
-                              <Text fz={16} fw={500} truncate>
-                                {entity}
-                              </Text>
-
-                              <Text fz={16} c="dimmed" style={{ flexShrink: 0 }}>
-                                ({groupedAnnotations[entity].length})
-                              </Text>
-                            </Group>
-                          </UnstyledButton>
-                        </Grid.Col>
-
-                        <Collapse in={expanded} id={sectionId}>
+                      <EntitySection
+                        key={entity}
+                        id={`annotation-section-${index}`}
+                        entity={entity}
+                        count={groupedAnnotations[entity].length}
+                        expanded={expanded}
+                        onToggle={() => toggleEntity(workspace.id, entity)}
+                      >
                           {groupedAnnotations[entity].map((annotation, index) => (
                             <Grid.Col span={12} key={index}>
                               <Card
@@ -271,7 +249,7 @@ function Output({ workspace }: SectionProps) {
 
                                 <Collapse in={Object.keys(annotation.attributes).length > 0 && openAnnotations[annotation.id]} mt={10}>
                                   {Object.keys(annotation.attributes).map((attributeType, index) => (
-                                    <Text fz={12} key={index}>
+                                    <Text fz={12} component="div" key={index}>
                                       {attributeType}
 
                                       <Text c="dimmed">
@@ -283,8 +261,7 @@ function Output({ workspace }: SectionProps) {
                               </Card>
                             </Grid.Col>
                           ))}
-                        </Collapse>
-                      </div>
+                      </EntitySection>
                     )
                   })
                 }

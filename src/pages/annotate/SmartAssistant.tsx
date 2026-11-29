@@ -3,6 +3,8 @@ import { IconCheck, IconChevronDown, IconPencil, IconRefresh, IconX } from "@tab
 import { useEffect, useMemo, useState } from "react"
 import { Workspace, WorkspaceAnnotation, database } from "storage/database/Database"
 import { useAnnotateStore } from "storage/state/Annotate"
+import { useAnnotationSectionsStore } from "storage/state/AnnotationSections"
+import EntitySection from "components/annotate/EntitySection"
 import { ApiError } from "utils/Api"
 import { DEMO_IDS } from "utils/Demo"
 import notify from "utils/Notifications"
@@ -15,6 +17,8 @@ interface Props {
   guidelineReady: boolean
   setSuggestionCount: (count: number) => void
 }
+
+const NO_COLLAPSED_ENTITIES: string[] = []
 
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError"
@@ -59,6 +63,8 @@ function SmartAssistant({ workspace, guideline, guidelineReady, setSuggestionCou
   const [error, setError] = useState("")
   const [refreshToken, setRefreshToken] = useState(0)
   const [openSuggestions, setOpenSuggestions] = useState<Record<string, boolean>>({})
+  const collapsedEntities = useAnnotationSectionsStore((s) => s.collapsedSuggestionEntities[workspace.id] ?? NO_COLLAPSED_ENTITIES)
+  const toggleEntity = useAnnotationSectionsStore((s) => s.toggleSuggestionEntity)
 
   const isDemoWorkspace = DEMO_IDS.includes(workspace.id)
 
@@ -75,10 +81,19 @@ function SmartAssistant({ workspace, guideline, guidelineReady, setSuggestionCou
       }
     }
 
+    const order = new Map(config.entities.map((entity, index) => [entity.name, index]))
+    const position = (entity: string) => order.get(entity) ?? order.size
+
     return [...groups.entries()]
       .map(([entity, items]) => ({ entity, items }))
-      .sort((a, b) => b.items.length - a.items.length || a.entity.localeCompare(b.entity))
-  }, [suggestions])
+      .sort((a, b) => position(a.entity) - position(b.entity))
+  }, [config.entities, suggestions])
+
+  const suggestionsByCount = useMemo(() => (
+    [...suggestionsByEntity].sort((a, b) => (
+      b.items.length - a.items.length || a.entity.localeCompare(b.entity)
+    ))
+  ), [suggestionsByEntity])
 
   useEffect(() => {
     setSuggestionCount(suggestions.length)
@@ -292,7 +307,7 @@ function SmartAssistant({ workspace, guideline, guidelineReady, setSuggestionCou
 
               <Menu.Label>By entity</Menu.Label>
 
-              {suggestionsByEntity.map(({ entity, items }) => (
+              {suggestionsByCount.map(({ entity, items }) => (
                 <Menu.Item
                   key={entity}
                   leftSection={<ColorSwatch size={12} color={entityColours[entity] || "#e9ecef"} />}
@@ -333,104 +348,114 @@ function SmartAssistant({ workspace, guideline, guidelineReady, setSuggestionCou
         </Grid.Col>
       )}
 
-      {!loading && suggestions.map((suggestion) => {
-        const selected = pendingSuggestion?.id === suggestion.id
-        const attributes = Object.keys(suggestion.attributes)
-        const expanded = selected || openSuggestions[suggestion.id] === true
-
-        return (
-          <Grid.Col span={12} key={suggestion.id}>
-            <Card
-              radius={2}
-              p="sm"
-              style={{
-                backgroundColor: entityColours[suggestion.entity] || "#e9ecef",
-                color: "#333333",
-                cursor: attributes.length > 0 ? "pointer" : "default",
-                outline: selected ? "2px solid #1a1b1e" : undefined,
-                outlineOffset: selected ? 2 : undefined,
-              }}
-              onClick={() => toggleSuggestion(suggestion.id)}
+      {!loading && suggestions.length > 0 && (
+        <Grid.Col span={12}>
+          {suggestionsByEntity.map(({ entity, items }, index) => (
+            <EntitySection
+              key={entity}
+              id={`suggestion-section-${index}`}
+              entity={entity}
+              count={items.length}
+              expanded={!collapsedEntities.includes(entity) || pendingSuggestion?.entity === entity}
+              onToggle={() => toggleEntity(workspace.id, entity)}
             >
-              <Group justify="space-between" align="flex-start" wrap="nowrap" style={{ userSelect: "none" }}>
-                <div>
-                  <Text fw={500} size="sm">
-                    {suggestion.entity}
-                  </Text>
+              {items.map((suggestion) => {
+                const selected = pendingSuggestion?.id === suggestion.id
+                const attributes = Object.keys(suggestion.attributes)
+                const expanded = selected || openSuggestions[suggestion.id] === true
 
-                  <Text>
-                    {suggestion.text}
-                  </Text>
+                return (
+                  <Grid.Col span={12} key={suggestion.id}>
+                    <Card
+                      radius={2}
+                      p="sm"
+                      style={{
+                        backgroundColor: entityColours[suggestion.entity] || "#e9ecef",
+                        color: "#333333",
+                        cursor: attributes.length > 0 ? "pointer" : "default",
+                        outline: selected ? "2px solid #1a1b1e" : undefined,
+                        outlineOffset: selected ? 2 : undefined,
+                      }}
+                      onClick={() => toggleSuggestion(suggestion.id)}
+                    >
+                      <Group justify="space-between" align="flex-start" wrap="nowrap" style={{ userSelect: "none" }}>
+                        <div>
+                          <Text>
+                            {suggestion.text}
+                          </Text>
 
-                  <Text c="dimmed" fz={12}>
-                    {attributes.length} attributes
-                  </Text>
-                </div>
+                          <Text c="dimmed" fz={12}>
+                            {attributes.length} attributes
+                          </Text>
+                        </div>
 
-                <Tooltip label="Dismiss" withArrow>
-                  <ActionIcon
-                    color="dark"
-                    c="#333333"
-                    size="sm"
-                    aria-label="Dismiss suggestion"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      dismissSuggestion(suggestion.id)
-                    }}
-                  >
-                    <IconX size={16} />
-                  </ActionIcon>
-                </Tooltip>
-              </Group>
+                        <Tooltip label="Dismiss" withArrow>
+                          <ActionIcon
+                            color="dark"
+                            c="#333333"
+                            size="sm"
+                            aria-label="Dismiss suggestion"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              dismissSuggestion(suggestion.id)
+                            }}
+                          >
+                            <IconX size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
 
-              <Collapse in={expanded && attributes.length > 0} mt={10}>
-                {attributes.map((attribute) => (
-                  <Text fz={12} key={attribute}>
-                    {attribute}
-                    <Text c="dimmed">
-                      {suggestion.attributes[attribute]}
-                    </Text>
-                  </Text>
-                ))}
-              </Collapse>
+                      <Collapse in={expanded && attributes.length > 0} mt={10}>
+                        {attributes.map((attribute) => (
+                          <Text fz={12} component="div" key={attribute}>
+                            {attribute}
+                            <Text c="dimmed">
+                              {suggestion.attributes[attribute]}
+                            </Text>
+                          </Text>
+                        ))}
+                      </Collapse>
 
-              <Divider my={8} color="rgba(51, 51, 51, 0.15)" />
+                      <Divider my={8} color="rgba(51, 51, 51, 0.15)" />
 
-              <Group grow gap={4} wrap="nowrap">
-                <Button
-                  size="compact-xs"
-                  variant="subtle"
-                  color="dark"
-                  c="#333333"
-                  leftSection={<IconPencil size={13} />}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    reviewSuggestion(suggestion)
-                  }}
-                >
-                  Edit
-                </Button>
+                      <Group grow gap={4} wrap="nowrap">
+                        <Button
+                          size="compact-xs"
+                          variant="subtle"
+                          color="dark"
+                          c="#333333"
+                          leftSection={<IconPencil size={13} />}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            reviewSuggestion(suggestion)
+                          }}
+                        >
+                          Edit
+                        </Button>
 
-                <Button
-                  size="compact-xs"
-                  variant="subtle"
-                  color="dark"
-                  c="#333333"
-                  fw={600}
-                  leftSection={<IconCheck size={13} />}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    acceptSuggestions([suggestion])
-                  }}
-                >
-                  Accept
-                </Button>
-              </Group>
-            </Card>
-          </Grid.Col>
-        )
-      })}
-
+                        <Button
+                          size="compact-xs"
+                          variant="subtle"
+                          color="dark"
+                          c="#333333"
+                          fw={600}
+                          leftSection={<IconCheck size={13} />}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            acceptSuggestions([suggestion])
+                          }}
+                        >
+                          Accept
+                        </Button>
+                      </Group>
+                    </Card>
+                  </Grid.Col>
+                )
+              })}
+            </EntitySection>
+          ))}
+        </Grid.Col>
+      )}
     </Grid>
   )
 }
