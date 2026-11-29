@@ -30,6 +30,7 @@ thead {
 
 .highlight-chip {
   font-size: 15px;
+  overflow-wrap: anywhere;
   background: light-dark(rgb(241, 241, 249), rgba(92, 93, 144, 0.2)) !important;
   color: inherit !important;
 }

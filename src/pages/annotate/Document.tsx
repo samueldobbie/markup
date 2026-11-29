@@ -14,6 +14,7 @@ import { getWorkspaceModel } from "utils/WorkspaceModel"
 import { redoAnnotationChange, undoAnnotationChange } from "utils/AnnotationHistory"
 import { TutorialStep, useTutorialStep, useTutorialStore } from "storage/state/Tutorial"
 import TutorialHint from "components/annotate/TutorialHint"
+import PanelScrollArea from "components/annotate/PanelScrollArea"
 import { useAuth } from "providers/AuthProvider"
 import "./Document.css"
 
@@ -220,7 +221,7 @@ function Document({ workspace }: SectionProps) {
         p="xl"
         className={tutorialStep === TutorialStep.SelectText ? "tutorial-pulse" : undefined}
       >
-        <ScrollArea scrollbarSize={0} style={{ height: "76vh" }}>
+        <PanelScrollArea style={{ height: "76vh" }}>
           {loadingDocuments && (
             <Center h="76vh">
               <Loader size="sm" />
@@ -236,121 +237,124 @@ function Document({ workspace }: SectionProps) {
           )}
 
           {!loadingDocuments && documentCount > 0 && (
-            <Grid>
+            <Grid overflow="clip">
               <Grid.Col span={12}>
-                <Group gap={0} justify="center" wrap="nowrap">
-                  <ActionIcon
-                    className="document-nav-arrow"
-                    size="lg"
-                    color="brand"
-                    variant="transparent"
-                    onClick={moveToFirstDocument}
-                    disabled={documentIndex <= 0}
-                  >
-                    <IconChevronsLeft size={16} />
-                  </ActionIcon>
-
-                  <ActionIcon
-                    className="document-nav-arrow"
-                    size="lg"
-                    color="brand"
-                    variant="transparent"
-                    onClick={moveToPreviousDocument}
-                    disabled={documentIndex <= 0}
-                  >
-                    <IconChevronLeft size={16} />
-                  </ActionIcon>
-
-                  <Select
-                    size="md"
-                    data={namePage.names.map((name, offset) => ({
-                      value: String(namePage.start + offset),
-                      label: name.name,
-                    }))}
-                    value={String(documentIndex)}
-                    allowDeselect={false}
-                    onChange={(value) => {
-                      if (value !== null) {
-                        setDocumentIndex(Number(value))
-                      }
-                    }}
-                  />
-
-                  <Text size="sm" c="dimmed" ml={10} mr={4} style={{ whiteSpace: "nowrap" }}>
-                    {documentIndex + 1} / {documentCount}
-                  </Text>
-
-                  <ActionIcon
-                    className="document-nav-arrow"
-                    size="lg"
-                    color="brand"
-                    variant="transparent"
-                    onClick={moveToNextDocument}
-                    disabled={documentIndex >= documentCount - 1}
-                  >
-                    <IconChevronRight size={16} />
-                  </ActionIcon>
-
-                  <ActionIcon
-                    className="document-nav-arrow"
-                    size="lg"
-                    color="brand"
-                    variant="transparent"
-                    onClick={moveToLastDocument}
-                    disabled={documentIndex >= documentCount - 1}
-                  >
-                    <IconChevronsRight size={16} />
-                  </ActionIcon>
-
-                  <Divider orientation="vertical" ml={40} mr={40} />
-
-                  <Button
-                    variant="subtle"
-                    color="brand"
-                    leftSection={<IconSearch size={16} />}
-                    onClick={() => setOpenedSearchDocumentModal(true)}
-                  >
-                    Search documents
-                  </Button>
-
-                  <Tooltip label="Undo (Ctrl/⌘+Z)">
+                <Group justify="space-between" gap="xs">
+                  <Group gap={0} wrap="nowrap" style={{ flex: "1 1 240px", minWidth: 0 }}>
                     <ActionIcon
+                      className="document-nav-arrow"
                       size="lg"
                       color="brand"
                       variant="transparent"
-                      onClick={() => undoAnnotationChange()}
-                      disabled={!canUndo}
-                      aria-label="Undo"
+                      onClick={moveToFirstDocument}
+                      disabled={documentIndex <= 0}
                     >
-                      <IconArrowBackUp size={16} />
+                      <IconChevronsLeft size={16} />
                     </ActionIcon>
-                  </Tooltip>
 
-                  <Tooltip label="Redo (Ctrl/⌘+Shift+Z)">
                     <ActionIcon
+                      className="document-nav-arrow"
                       size="lg"
                       color="brand"
                       variant="transparent"
-                      onClick={() => redoAnnotationChange()}
-                      disabled={!canRedo}
-                      aria-label="Redo"
+                      onClick={moveToPreviousDocument}
+                      disabled={documentIndex <= 0}
                     >
-                      <IconArrowForwardUp size={16} />
+                      <IconChevronLeft size={16} />
                     </ActionIcon>
-                  </Tooltip>
 
-                  <Tooltip label="Show tutorial">
+                    <Select
+                      size="md"
+                      style={{ flex: 1, minWidth: 0, maxWidth: 260 }}
+                      data={namePage.names.map((name, offset) => ({
+                        value: String(namePage.start + offset),
+                        label: name.name,
+                      }))}
+                      value={String(documentIndex)}
+                      allowDeselect={false}
+                      onChange={(value) => {
+                        if (value !== null) {
+                          setDocumentIndex(Number(value))
+                        }
+                      }}
+                    />
+
+                    <Text size="sm" c="dimmed" ml={10} mr={4} style={{ whiteSpace: "nowrap" }}>
+                      {documentIndex + 1} / {documentCount}
+                    </Text>
+
                     <ActionIcon
+                      className="document-nav-arrow"
                       size="lg"
                       color="brand"
                       variant="transparent"
-                      onClick={() => setTutorialActive(true)}
-                      disabled={tutorialStep !== null}
-                      aria-label="Show tutorial"
+                      onClick={moveToNextDocument}
+                      disabled={documentIndex >= documentCount - 1}
                     >
-                      <IconHelp size={16} />
+                      <IconChevronRight size={16} />
                     </ActionIcon>
-                  </Tooltip>
+
+                    <ActionIcon
+                      className="document-nav-arrow"
+                      size="lg"
+                      color="brand"
+                      variant="transparent"
+                      onClick={moveToLastDocument}
+                      disabled={documentIndex >= documentCount - 1}
+                    >
+                      <IconChevronsRight size={16} />
+                    </ActionIcon>
+                  </Group>
+
+                  <Group gap={0} wrap="nowrap">
+                    <Button
+                      variant="subtle"
+                      color="brand"
+                      leftSection={<IconSearch size={16} />}
+                      onClick={() => setOpenedSearchDocumentModal(true)}
+                    >
+                      Search documents
+                    </Button>
+
+                    <Tooltip label="Undo (Ctrl/⌘+Z)">
+                      <ActionIcon
+                        size="lg"
+                        color="brand"
+                        variant="transparent"
+                        onClick={() => undoAnnotationChange()}
+                        disabled={!canUndo}
+                        aria-label="Undo"
+                      >
+                        <IconArrowBackUp size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+
+                    <Tooltip label="Redo (Ctrl/⌘+Shift+Z)">
+                      <ActionIcon
+                        size="lg"
+                        color="brand"
+                        variant="transparent"
+                        onClick={() => redoAnnotationChange()}
+                        disabled={!canRedo}
+                        aria-label="Redo"
+                      >
+                        <IconArrowForwardUp size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+
+                    <Tooltip label="Show tutorial">
+                      <ActionIcon
+                        size="lg"
+                        color="brand"
+                        variant="transparent"
+                        onClick={() => setTutorialActive(true)}
+                        disabled={tutorialStep !== null}
+                        aria-label="Show tutorial"
+                      >
+                        <IconHelp size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  </Group>
                 </Group>
               </Grid.Col>
 
@@ -393,6 +397,7 @@ function Document({ workspace }: SectionProps) {
                       style={{
                         fontSize: "1.1rem",
                         whiteSpace: "pre-line",
+                        overflowWrap: "anywhere",
                       }}
                     />
                   </TutorialHint>
@@ -400,7 +405,7 @@ function Document({ workspace }: SectionProps) {
               </Grid.Col>
             </Grid>
           )}
-        </ScrollArea>
+        </PanelScrollArea>
       </Card>
 
       <SearchDocumentModal

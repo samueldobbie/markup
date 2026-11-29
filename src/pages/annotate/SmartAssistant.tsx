@@ -264,7 +264,7 @@ function SmartAssistant({ workspace, guideline, guidelineReady, setSuggestionCou
   return (
     <Grid>
       <Grid.Col span={12}>
-        <Group justify="space-between" wrap="nowrap">
+        <Group justify="space-between" gap="xs">
           <Button
             variant="subtle"
             size="xs"

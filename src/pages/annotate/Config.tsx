@@ -1,5 +1,5 @@
 import { useAnnotateStore } from "storage/state/Annotate"
-import { Anchor, Button, Card, Code, Grid, Group, ScrollArea, Select, Stack, Text } from "@mantine/core"
+import { Anchor, Button, Card, Code, Grid, Group, Select, Stack, Text } from "@mantine/core"
 import { notifications } from "@mantine/notifications"
 import { RawAnnotation, WorkspaceAnnotation, database } from "storage/database/Database"
 import { useState, useEffect } from "react"
@@ -14,6 +14,7 @@ import { IconConfetti, IconNumber1, IconNumber2, IconNumber3, IconNumber4 } from
 import { suggestAttributes, suggestEntity } from "utils/Suggest"
 import { annotationFeedbackAction, logAnnotationFeedback, toFeedbackSpan } from "utils/AnnotationFeedback"
 import TutorialHint from "components/annotate/TutorialHint"
+import PanelScrollArea from "components/annotate/PanelScrollArea"
 import { TutorialStep, useTutorialStep, useTutorialStore } from "storage/state/Tutorial"
 import { Path } from "utils/Path"
 import { deleteAnnotation } from "utils/AnnotationHistory"
@@ -303,8 +304,8 @@ function Config({ workspace }: SectionProps) {
       {/* Keeps the same overall height as the document panel, with the scrollable
           fields taking whatever space the pinned button leaves */}
       <Stack h="76vh" gap="md">
-        <ScrollArea scrollbarSize={0} style={{ flex: 1, minHeight: 0 }}>
-          <Grid>
+        <PanelScrollArea style={{ flex: 1, minHeight: 0 }}>
+          <Grid overflow="clip">
             {editingAnnotation && (
               <Grid.Col span={12}>
                 <Text size="sm" c="dimmed">
@@ -483,7 +484,7 @@ function Config({ workspace }: SectionProps) {
               </Group>
             </Grid.Col>
           </Grid>
-        </ScrollArea>
+        </PanelScrollArea>
 
         {editingAnnotation ? (
           <Stack gap="xs">

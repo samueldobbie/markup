@@ -1,6 +1,6 @@
 import { useAnnotateStore } from "storage/state/Annotate"
 import { useAnnotationSectionsStore } from "storage/state/AnnotationSections"
-import { Box, Button, Card, Center, Divider, Grid, Group, Menu, Modal, ScrollArea, SegmentedControl, Text } from "@mantine/core"
+import { Button, Card, Divider, Grid, Group, Menu, Modal, ScrollArea, SegmentedControl, Text } from "@mantine/core"
 import { IconDownload, IconPencil, IconTrash, IconView360 } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { database, WorkspaceAnnotation } from "storage/database"
@@ -12,6 +12,7 @@ import notify from "utils/Notifications"
 import { DEMO_IDS } from "utils/Demo"
 import SmartAssistant from "./SmartAssistant"
 import EntitySection from "components/annotate/EntitySection"
+import PanelScrollArea from "components/annotate/PanelScrollArea"
 import AnnotationCard, { AnnotationCardAction } from "components/annotate/AnnotationCard"
 import { deleteAnnotation } from "utils/AnnotationHistory"
 
@@ -78,10 +79,10 @@ function Output({ workspace }: SectionProps) {
   return (
     <>
       <Card shadow="xs" radius={5} p="xl">
-        <ScrollArea scrollbarSize={0} style={{ height: "76vh" }}>
-          <Grid>
+        <PanelScrollArea style={{ height: "76vh" }}>
+          <Grid overflow="clip">
             <Grid.Col span={12} mb={6}>
-              <Group justify="space-between" wrap="nowrap">
+              <Group justify="space-between" gap="xs">
                 <Button
                   variant="subtle"
                   color="brand"
@@ -143,27 +144,10 @@ function Output({ workspace }: SectionProps) {
                 mb={10}
                 mt={10}
                 onChange={(value) => setSegment(value as "annotations" | "suggestions")}
+                styles={{ control: { minWidth: 0 }, label: { whiteSpace: "normal", paddingInline: 4 } }}
                 data={[
-                  {
-                    value: "annotations",
-                    label: (
-                      <Center>
-                        <Box ml={10}>
-                          Annotations ({annotations.length})
-                        </Box>
-                      </Center>
-                    ),
-                  },
-                  {
-                    value: "suggestions",
-                    label: (
-                      <Center>
-                        <Box ml={10}>
-                          Suggested ({suggestionCount})
-                        </Box>
-                      </Center>
-                    ),
-                  },
+                  { value: "annotations", label: `Annotations (${annotations.length})` },
+                  { value: "suggestions", label: `Suggested (${suggestionCount})` },
                 ]}
               />
             </Grid.Col>
@@ -235,7 +219,7 @@ function Output({ workspace }: SectionProps) {
               />
             </Grid.Col>
           </Grid>
-        </ScrollArea>
+        </PanelScrollArea>
       </Card>
 
       <ViewGuidelineModal
