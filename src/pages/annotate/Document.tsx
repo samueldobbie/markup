@@ -2,7 +2,7 @@ import { useAnnotateStore } from "storage/state/Annotate"
 import { ActionIcon, Anchor, Badge, Button, Card, Center, Divider, Grid, Group, Loader, Modal, Pagination, ScrollArea, SegmentedControl, Select, Textarea, TextInput, Text, Tooltip } from "@mantine/core"
 import { IconArrowBackUp, IconArrowForwardUp, IconChevronLeft, IconHelp, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconSearch } from "@tabler/icons-react"
 import { database, WorkspaceDocument, WorkspaceDocumentName } from "storage/database/Database"
-import { useEffect, useState } from "react"
+import { MouseEvent, useEffect, useRef, useState } from "react"
 import { SectionProps } from "./Annotate"
 import { TextAnnotateBlend } from "react-text-annotate-blend"
 import { useDebouncedState } from "@mantine/hooks"
@@ -43,6 +43,8 @@ function Document({ workspace }: SectionProps) {
   const editingAnnotation = useAnnotateStore((s) => s.editingAnnotation)
   const startEditingAnnotation = useAnnotateStore((s) => s.startEditingAnnotation)
   const stopEditingAnnotation = useAnnotateStore((s) => s.stopEditingAnnotation)
+  const hoveredAnnotationId = useAnnotateStore((s) => s.hoveredAnnotationId)
+  const setHoveredAnnotationId = useAnnotateStore((s) => s.setHoveredAnnotationId)
 
   const documentCount = useAnnotateStore((s) => s.documentCount)
   const setDocumentCount = useAnnotateStore((s) => s.setDocumentCount)
@@ -63,6 +65,7 @@ function Document({ workspace }: SectionProps) {
   const [loadingDocuments, setLoadingDocuments] = useState(true)
   const [loadingDocument, setLoadingDocument] = useState(false)
   const [namePage, setNamePage] = useState<{ start: number, names: WorkspaceDocumentName[] }>({ start: 0, names: [] })
+  const textRef = useRef<HTMLDivElement>(null)
 
   const namePageStart = Math.floor(documentIndex / NAME_PAGE_SIZE) * NAME_PAGE_SIZE
 
@@ -191,7 +194,43 @@ function Document({ workspace }: SectionProps) {
   useEffect(() => {
     stopEditingAnnotation()
     setPendingSuggestion(null)
-  }, [documentIndex, stopEditingAnnotation, setPendingSuggestion])
+    setHoveredAnnotationId(null)
+  }, [documentIndex, stopEditingAnnotation, setPendingSuggestion, setHoveredAnnotationId])
+
+  useEffect(() => {
+    if (hoveredAnnotationId && !annotations.some((annotation) => annotation.id === hoveredAnnotationId)) {
+      setHoveredAnnotationId(null)
+    }
+  }, [annotations, hoveredAnnotationId, setHoveredAnnotationId])
+
+  useEffect(() => () => setHoveredAnnotationId(null), [setHoveredAnnotationId])
+
+  useEffect(() => {
+    const hoveredId = hoveredAnnotationId === editingAnnotation?.id ? PROPOSED_ID : hoveredAnnotationId
+    const hovered = hoveredId ? inlineAnnotations.find((annotation) => annotation.id === hoveredId) : undefined
+    const marks = textRef.current?.querySelectorAll("mark") ?? []
+
+    marks.forEach((mark) => {
+      const emphasised = hovered !== undefined
+        && Number(mark.dataset.start) >= hovered.start
+        && Number(mark.dataset.end) <= hovered.end
+
+      mark.toggleAttribute("data-emphasised", emphasised)
+    })
+  }, [document, editingAnnotation, hoveredAnnotationId, inlineAnnotations, loadingDocument])
+
+  const handleTextMouseOver = (event: MouseEvent<HTMLDivElement>) => {
+    const mark = (event.target as HTMLElement).closest("mark")
+    const position = mark ? Number(mark.dataset.start) : NaN
+
+    const [innermost] = inlineAnnotations
+      .filter((annotation) => annotation.start <= position && position < annotation.end)
+      .sort((a, b) => (a.end - a.start) - (b.end - b.start))
+
+    const id = innermost?.id === PROPOSED_ID ? editingAnnotation?.id : innermost?.id
+
+    setHoveredAnnotationId(id ?? null)
+  }
 
   const handleAnnotationsChange = (updated: InlineAnnotation[]) => {
     if (updated.length > inlineAnnotations.length) {
@@ -384,22 +423,28 @@ function Document({ workspace }: SectionProps) {
                     description="Click and drag over a span of text in this document, such as a name or a medication."
                     position="left-start"
                   >
-                    <TextAnnotateBlend
-                      content={document.content}
-                      value={inlineAnnotations}
-                      onChange={handleAnnotationsChange}
-                      getSpan={(span) => ({
-                        tag: activeEntity,
-                        color: entityColours[activeEntity],
-                        start: span.start,
-                        end: span.end,
-                      })}
-                      style={{
-                        fontSize: "1.1rem",
-                        whiteSpace: "pre-line",
-                        overflowWrap: "anywhere",
-                      }}
-                    />
+                    <div
+                      ref={textRef}
+                      onMouseOver={handleTextMouseOver}
+                      onMouseLeave={() => setHoveredAnnotationId(null)}
+                    >
+                      <TextAnnotateBlend
+                        content={document.content}
+                        value={inlineAnnotations}
+                        onChange={handleAnnotationsChange}
+                        getSpan={(span) => ({
+                          tag: activeEntity,
+                          color: entityColours[activeEntity],
+                          start: span.start,
+                          end: span.end,
+                        })}
+                        style={{
+                          fontSize: "1.1rem",
+                          whiteSpace: "pre-line",
+                          overflowWrap: "anywhere",
+                        }}
+                      />
+                    </div>
                   </TutorialHint>
                 )}
               </Grid.Col>

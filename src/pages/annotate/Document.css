@@ -7,6 +7,10 @@ mark:hover {
   opacity: 0.8;
 }
 
+mark[data-emphasised] {
+  -webkit-text-stroke: 0.045em currentColor;
+}
+
 .tutorial-pulse {
   animation: tutorial-pulse 2s ease-in-out infinite;
 }

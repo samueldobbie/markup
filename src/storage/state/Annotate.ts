@@ -27,6 +27,7 @@ interface AnnotateStore {
   proposedAnnotation: InlineAnnotation | null
   pendingSuggestion: DocumentAnnotationSuggestion | null
   editingAnnotation: WorkspaceAnnotation | null
+  hoveredAnnotationId: string | null
   undoStack: AnnotationChange[]
   redoStack: AnnotationChange[]
   setConfig: (config: IConfig) => void
@@ -42,6 +43,7 @@ interface AnnotateStore {
   setPendingSuggestion: (pendingSuggestion: DocumentAnnotationSuggestion | null) => void
   startEditingAnnotation: (annotation: WorkspaceAnnotation) => void
   stopEditingAnnotation: () => void
+  setHoveredAnnotationId: (hoveredAnnotationId: string | null) => void
   recordAnnotationChange: (change: AnnotationChange) => void
   setAnnotationHistory: (undoStack: AnnotationChange[], redoStack: AnnotationChange[]) => void
   resetAnnotationHistory: () => void
@@ -66,6 +68,7 @@ export const useAnnotateStore = create<AnnotateStore>((set) => ({
   proposedAnnotation: null,
   pendingSuggestion: null,
   editingAnnotation: null,
+  hoveredAnnotationId: null,
   undoStack: [],
   redoStack: [],
   setConfig: (config) => set({ config }),
@@ -96,6 +99,7 @@ export const useAnnotateStore = create<AnnotateStore>((set) => ({
     activeEntity: "",
     populatedAttributes: {},
   }),
+  setHoveredAnnotationId: (hoveredAnnotationId) => set({ hoveredAnnotationId }),
   recordAnnotationChange: (change) => set((s) => ({
     undoStack: [...s.undoStack, change].slice(-MAX_HISTORY),
     redoStack: [],

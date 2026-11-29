@@ -29,6 +29,7 @@ function Output({ workspace }: SectionProps) {
   const annotations = useAnnotateStore((s) => s.annotations)
   const editingAnnotation = useAnnotateStore((s) => s.editingAnnotation)
   const startEditingAnnotation = useAnnotateStore((s) => s.startEditingAnnotation)
+  const setHoveredAnnotationId = useAnnotateStore((s) => s.setHoveredAnnotationId)
   const [groupedAnnotations, setGroupedAnnotations] = useState<AnnotationGroup>({})
   const collapsedEntities = useAnnotationSectionsStore((s) => s.collapsedEntities[workspace.id] ?? NO_COLLAPSED_ENTITIES)
   const toggleEntity = useAnnotationSectionsStore((s) => s.toggleEntity)
@@ -181,6 +182,7 @@ function Output({ workspace }: SectionProps) {
                                 attributes={annotation.attributes}
                                 expanded={openAnnotations[annotation.id] === true}
                                 selected={editingAnnotation?.id === annotation.id}
+                                onHoverChange={(hovered) => setHoveredAnnotationId(hovered ? annotation.id : null)}
                                 onToggle={() => setOpenAnnotations((current) => ({
                                   ...current,
                                   [annotation.id]: !current[annotation.id],

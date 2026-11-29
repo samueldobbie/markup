@@ -13,11 +13,12 @@ interface CardProps {
   expanded: boolean
   onToggle: () => void
   selected?: boolean
+  onHoverChange?: (hovered: boolean) => void
   actions: ReactNode
   footer?: ReactNode
 }
 
-function AnnotationCard({ text, colour, attributes, expanded, onToggle, selected, actions, footer }: CardProps) {
+function AnnotationCard({ text, colour, attributes, expanded, onToggle, selected, onHoverChange, actions, footer }: CardProps) {
   const attributesId = useId()
   const names = Object.keys(attributes)
   const hasAttributes = names.length > 0
@@ -28,6 +29,10 @@ function AnnotationCard({ text, colour, attributes, expanded, onToggle, selected
       className={clsx(classes.card, hasAttributes && classes.interactive, selected && classes.selected)}
       style={{ backgroundColor: colour || FALLBACK_COLOUR }}
       onClick={hasAttributes ? onToggle : undefined}
+      onMouseEnter={onHoverChange && (() => onHoverChange(true))}
+      onMouseLeave={onHoverChange && (() => onHoverChange(false))}
+      onFocus={onHoverChange && (() => onHoverChange(true))}
+      onBlur={onHoverChange && (() => onHoverChange(false))}
     >
       <div className={classes.header}>
         <div className={classes.text}>
