@@ -6,7 +6,6 @@ import {
   looksLikeProviderKey,
   matchPreset,
   pickDefaultModel,
-  providerModels,
   resolvePreset,
 } from "./ModelPresets"
 
@@ -14,9 +13,8 @@ const anthropic = MODEL_PROVIDERS.find((provider) => provider.id === ProviderId.
 const openai = MODEL_PROVIDERS.find((provider) => provider.id === ProviderId.OpenAI)!
 
 describe("provider presets", () => {
-  it("keeps each default model in its fallback list", () => {
+  it("keeps each default model inside its default family", () => {
     for (const provider of MODEL_PROVIDERS) {
-      expect(provider.models.map((model) => model.id)).toContain(provider.defaultModelId)
       expect(provider.defaultModelPattern.test(provider.defaultModelId)).toBe(true)
     }
   })
@@ -61,27 +59,6 @@ describe("looksLikeProviderKey", () => {
     expect(looksLikeProviderKey(ProviderId.Anthropic, openaiKey)).toBe(false)
     expect(looksLikeProviderKey(ProviderId.Anthropic, "sk-ant-short")).toBe(false)
     expect(looksLikeProviderKey(ProviderId.Custom, anthropicKey)).toBe(false)
-  })
-})
-
-describe("providerModels", () => {
-  it("falls back to the bundled list without live models", () => {
-    expect(providerModels(ProviderId.Anthropic, null)).toEqual(anthropic.models)
-    expect(providerModels(ProviderId.Anthropic, [])).toEqual(anthropic.models)
-  })
-
-  it("prefers live models and fills in known labels", () => {
-    const known = openai.models[0]
-
-    expect(providerModels(ProviderId.OpenAI, [
-      { id: "gpt-next", label: "gpt-next" },
-      { id: known.id, label: known.id },
-      { id: "gpt-named", label: "GPT Named" },
-    ])).toEqual([
-      { id: "gpt-next", label: "gpt-next" },
-      { id: known.id, label: known.label },
-      { id: "gpt-named", label: "GPT Named" },
-    ])
   })
 })
 

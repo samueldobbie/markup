@@ -21,7 +21,6 @@ export interface ProviderPreset {
   defaultModelPattern: RegExp
   apiKeyPlaceholder: string
   apiKeyPattern: RegExp
-  models: ModelOption[]
 }
 
 export const MODEL_PROVIDERS: ProviderPreset[] = [
@@ -33,12 +32,6 @@ export const MODEL_PROVIDERS: ProviderPreset[] = [
     defaultModelPattern: /^claude-sonnet/,
     apiKeyPlaceholder: "sk-ant-...",
     apiKeyPattern: /^sk-ant-/,
-    models: [
-      { id: "claude-fable-5-2", label: "Claude Fable 5.2" },
-      { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
-      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
-      { id: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
-    ],
   },
   {
     id: ProviderId.OpenAI,
@@ -48,12 +41,6 @@ export const MODEL_PROVIDERS: ProviderPreset[] = [
     defaultModelPattern: /^gpt-/,
     apiKeyPlaceholder: "sk-...",
     apiKeyPattern: /^sk-(?!ant-)/,
-    models: [
-      { id: "gpt-6.2-astra", label: "GPT-6.2 Astra" },
-      { id: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
-      { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
-      { id: "gpt-6-luna", label: "GPT-6 Luna" },
-    ],
   },
 ]
 
@@ -89,25 +76,6 @@ export function looksLikeProviderKey(providerId: string, apiKey: string): boolea
   const key = apiKey.trim()
 
   return provider !== undefined && key.length >= 20 && provider.apiKeyPattern.test(key)
-}
-
-export function providerModels(providerId: string, liveModels: ModelOption[] | null): ModelOption[] {
-  const provider = getProvider(providerId)
-
-  if (!provider) {
-    return liveModels ?? []
-  }
-
-  if (!liveModels || liveModels.length === 0) {
-    return provider.models
-  }
-
-  const curated = new Map(provider.models.map((model) => [model.id, model.label]))
-
-  return liveModels.map((model) => ({
-    id: model.id,
-    label: model.label !== model.id ? model.label : curated.get(model.id) ?? model.id,
-  }))
 }
 
 export function buildModelSelectData(

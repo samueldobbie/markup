@@ -16,10 +16,10 @@ import {
   matchPreset,
   normalizeBaseUrl,
   pickDefaultModel,
-  providerModels,
   providerSelectData,
   resolvePreset,
 } from "utils/ModelPresets"
+import { ApiError } from "utils/Api"
 import notify from "utils/Notifications"
 import {
   clearWorkspaceModelKey,
@@ -53,7 +53,7 @@ const renderProviderOption: SelectProps["renderOption"] = ({ option }) => (
 function defaultForm(): ConfigureAiForm {
   return {
     providerId: DEFAULT_PROVIDER_ID,
-    modelId: getProvider(DEFAULT_PROVIDER_ID)?.defaultModelId ?? "",
+    modelId: "",
     baseUrl: "",
     model: "",
     apiKey: "",
@@ -79,6 +79,8 @@ function ConfigureAiModal({
   const [liveModels, setLiveModels] = useState<ModelOption[] | null>(null)
   const [modelListStatus, setModelListStatus] = useState<ModelListStatus>("idle")
   const [modelListError, setModelListError] = useState<string | null>(null)
+  const [keyRejected, setKeyRejected] = useState(false)
+  const [listAttempt, setListAttempt] = useState(0)
   const [modelSearch, setModelSearch] = useState("")
   const modelChosen = useRef(false)
   const customListRequest = useRef(0)
@@ -104,6 +106,7 @@ function ConfigureAiModal({
     setLiveModels(null)
     setModelListStatus("idle")
     setModelListError(null)
+    setKeyRejected(false)
   }
 
   useEffect(() => {
@@ -188,6 +191,7 @@ function ConfigureAiModal({
 
     setModelListStatus("loading")
     setModelListError(null)
+    setKeyRejected(false)
 
     listWorkspaceModelOptions(workspace.id, {
       baseUrl: provider.baseUrl,
@@ -215,13 +219,23 @@ function ConfigureAiModal({
         setLiveModels(null)
         setModelListStatus("error")
         setModelListError(e instanceof Error ? e.message : null)
+        setKeyRejected(e instanceof ApiError && e.status === 400)
       })
 
     return () => {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldListModels, provider?.id, listingKey, workspace.id])
+  }, [shouldListModels, provider?.id, listingKey, workspace.id, listAttempt])
+
+  useEffect(() => {
+    if (!shouldListModels && provider) {
+      setLiveModels(null)
+      setModelListStatus("idle")
+      setModelListError(null)
+      setKeyRejected(false)
+    }
+  }, [shouldListModels, provider])
 
   const handleLoadCustomModels = async () => {
     const baseUrl = form.values.baseUrl.trim()
@@ -259,6 +273,18 @@ function ConfigureAiModal({
     }
   }
 
+  const presetModels = useMemo(() => liveModels ?? [], [liveModels])
+  const modelData = useMemo(
+    () => buildModelSelectData(presetModels, form.values.modelId, modelSearch),
+    [presetModels, form.values.modelId, modelSearch],
+  )
+  const listedModelIds = useMemo(() => new Set(presetModels.map((model) => model.id)), [presetModels])
+  const usingLiveModels = modelListStatus === "live" && liveModels !== null && liveModels.length > 0
+  const listingModels = modelListStatus === "loading"
+  const modelLocked = !custom && !usingLiveModels
+  const typedKey = form.values.apiKey.trim()
+  const keyPending = typedKey !== "" && typedKey !== debouncedApiKey
+
   const handleProviderChange = (next: string | null) => {
     if (!next || next === form.values.providerId) {
       return
@@ -292,7 +318,7 @@ function ConfigureAiModal({
     form.setValues({
       ...form.values,
       providerId: next,
-      modelId: nextProvider.defaultModelId,
+      modelId: "",
     })
   }
 
@@ -335,15 +361,27 @@ function ConfigureAiModal({
       return
     }
 
+    if (values.apiKey.trim() === "" && !keepSavedKey) {
+      form.setFieldError("apiKey", "Enter an API key")
+      return
+    }
+
+    if (!usingLiveModels) {
+      if (listingModels || values.apiKey.trim() !== debouncedApiKey) {
+        form.setFieldError("modelId", "Wait for the models to finish loading")
+      } else if (modelListStatus === "error" && !keyRejected) {
+        form.setFieldError("modelId", "Models could not be loaded, so the key could not be checked")
+      } else {
+        form.setFieldError("apiKey", `Enter a valid ${provider?.label ?? "provider"} API key`)
+      }
+
+      return
+    }
+
     const resolved = resolvePreset(values.providerId, values.modelId)
 
     if (!resolved) {
       form.setFieldError("modelId", "Select a model")
-      return
-    }
-
-    if (values.apiKey.trim() === "" && !keepSavedKey) {
-      form.setFieldError("apiKey", "Enter an API key")
       return
     }
 
@@ -365,19 +403,6 @@ function ConfigureAiModal({
     }
   }
 
-  const presetModels = useMemo(
-    () => providerModels(form.values.providerId, liveModels),
-    [form.values.providerId, liveModels],
-  )
-  const modelData = useMemo(
-    () => buildModelSelectData(presetModels, form.values.modelId, modelSearch),
-    [presetModels, form.values.modelId, modelSearch],
-  )
-  const listedModelIds = useMemo(() => new Set(presetModels.map((model) => model.id)), [presetModels])
-  const usingLiveModels = modelListStatus === "live" && liveModels !== null && liveModels.length > 0
-  const listingModels = modelListStatus === "loading"
-  const modelLocked = !custom && !keepSavedKey && form.values.apiKey.trim() === ""
-
   const renderModelOption: SelectProps["renderOption"] = ({ option }) => {
     if (!listedModelIds.has(option.value) && option.value !== form.values.modelId) {
       return <span>Use &ldquo;{option.value}&rdquo;</span>
@@ -395,15 +420,25 @@ function ConfigureAiModal({
     )
   }
 
-  const presetModelDescription = modelLocked
-    ? "Enter your API key above to choose a model."
-    : listingModels
-    ? `Loading the latest models from ${provider?.label ?? "the provider"}...`
-    : usingLiveModels
-      ? `Live list from ${provider?.label ?? "the provider"}, newest first. You can also type any model ID.`
-      : modelListStatus === "error"
-        ? `Couldn't load the live list${modelListError ? ` (${modelListError})` : ""}. Showing common models; you can also type any model ID.`
-        : "Showing common models; you can also type any model ID."
+  const providerLabel = provider?.label ?? "the provider"
+  const retryModels = (
+    <Anchor component="button" type="button" size="xs" onClick={() => setListAttempt((attempt) => attempt + 1)}>
+      Try again
+    </Anchor>
+  )
+  const presetModelDescription = usingLiveModels
+    ? `Live list from ${providerLabel}, newest first. You can also type any model ID.`
+    : listingModels || keyPending
+      ? `Checking the key and loading models from ${providerLabel}...`
+      : keyRejected
+        ? `${providerLabel} rejected this API key. Enter a valid key to choose a model.`
+        : modelListStatus === "error"
+          ? <>Couldn&apos;t load models from {providerLabel}{modelListError ? ` (${modelListError})` : ""}. {retryModels}</>
+          : modelListStatus === "live"
+            ? <>{providerLabel} returned no models for this key. {retryModels}</>
+            : typedKey !== ""
+              ? `Enter a valid ${providerLabel} API key to choose a model.`
+              : "Enter your API key above to choose a model."
 
   const customModelDescription = listingModels
     ? "Loading models from this server..."
@@ -568,6 +603,7 @@ function ConfigureAiModal({
                         : "No key saved yet. Stored encrypted for this workspace."
                 }
                 {...form.getInputProps("apiKey")}
+                error={form.errors.apiKey ?? (keyRejected && !custom ? `${providerLabel} rejected this API key` : undefined)}
               />
             )}
           </Grid.Col>
@@ -579,8 +615,8 @@ function ConfigureAiModal({
                 description={presetModelDescription}
                 data={modelData}
                 disabled={modelLocked}
-                placeholder={modelLocked ? "Enter an API key first" : "Select a model"}
-                value={modelLocked ? null : form.values.modelId}
+                placeholder={modelLocked ? "Enter a valid API key first" : "Select a model"}
+                value={form.values.modelId || null}
                 onChange={(next) => {
                   if (!next) {
                     return
