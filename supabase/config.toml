@@ -24,6 +24,9 @@ major_version = 15
 [storage]
 enabled = false
 
+[analytics]
+enabled = false
+
 [studio]
 # Port to use for Supabase Studio.
 port = 54323
