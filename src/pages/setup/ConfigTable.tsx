@@ -1,6 +1,5 @@
-import { Group, Button, ActionIcon, Text, FileButton, Card, Modal, Grid, TagsInput, Select, TextInput, Divider, ScrollArea, Checkbox, Tooltip } from "@mantine/core"
-import { useForm } from "@mantine/form"
-import { IconTrashX } from "@tabler/icons-react"
+import { Group, Button, ActionIcon, Text, FileButton, Card, Modal, Grid, TagsInput, TextInput, Divider, ScrollArea, Checkbox, Tooltip, Paper, UnstyledButton, CloseButton } from "@mantine/core"
+import { IconPencil, IconPlus, IconTrashX } from "@tabler/icons-react"
 import saveAs from "file-saver"
 import { DataTable } from "mantine-datatable"
 import { useEffect, useState } from "react"
@@ -12,6 +11,7 @@ import { parseJsonConfig } from "pages/annotate/ParseJsonConfig"
 import { parseStandoffConfig } from "../annotate/ParseStandoffConfig"
 import EntityConfig from "components/annotate/EntityConfig"
 import AttributeConfig from "components/annotate/AttributeConfig"
+import { coloursForEntities } from "utils/EntityColour"
 
 export interface IConfig {
   entities: IConfigEntity[]
@@ -249,17 +249,12 @@ interface Attribute {
   allowCustomValues: boolean
 }
 
-interface AddAttributeForm {
-  entity: string
-  name: string
-  allowCustomValues: boolean
-}
-
 const GLOBAL_ATTRIBUTE_KEY = "<ENTITY>"
 
 function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, setOpenedModal }: Props) {
   const [entities, setEntities] = useState<string[]>([])
   const [attributes, setAttributes] = useState<Attribute[]>([])
+  const [selectedEntity, setSelectedEntity] = useState<string | null>(null)
   const [config, setConfig] = useState<IConfig>({
     entities: [],
     globalAttributes: [],
@@ -369,6 +364,10 @@ function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, se
     return `${workspaceName}-config.json`
   }
 
+  const activeEntity = selectedEntity !== null && entities.includes(selectedEntity)
+    ? selectedEntity
+    : entities[0] ?? null
+
   return (
     <Modal
       opened={openedModal}
@@ -376,37 +375,35 @@ function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, se
         setOpenedModal(false)
       }}
       title="Config Creator"
-      size={1000}
+      size={620}
       centered
     >
-      <Grid>
-        <Grid.Col span={{ md: 6 }}>
-          <Grid>
-            <Grid.Col span={12}>
-              <EntitySection
-                entities={entities}
-                setEntities={setEntities}
-              />
+      <EntitySection
+        entities={entities}
+        attributes={attributes}
+        activeEntity={activeEntity}
+        setEntities={setEntities}
+        onSelect={setSelectedEntity}
+      />
 
-              <Divider mt={20} mb={20} />
+      <Divider mt={20} mb={20} />
 
-              <AttributeSection
-                entities={entities}
-                attributes={attributes}
-                setAttributes={setAttributes}
-              />
-            </Grid.Col>
-          </Grid>
-        </Grid.Col>
+      <AttributeSection
+        key={activeEntity ?? ""}
+        entity={activeEntity}
+        attributes={attributes}
+        setAttributes={setAttributes}
+      />
 
-        <Divider orientation="vertical" ml={10} mr={10} />
+      <Divider mt={20} mb={20} />
 
-        <Grid.Col span={{ md: 5 }}>
-          <PreviewSection config={config} />
-        </Grid.Col>
-      </Grid>
+      <AttributeSection
+        entity={GLOBAL_ATTRIBUTE_KEY}
+        attributes={attributes}
+        setAttributes={setAttributes}
+      />
 
-      <Group justify="flex-end">
+      <Group justify="flex-end" mt={24}>
         <Button onClick={handleExportAndUseConfig}>
           Export & Use
         </Button>
@@ -417,201 +414,348 @@ function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, se
 
 interface EntitySectionProps {
   entities: string[]
+  attributes: Attribute[]
+  activeEntity: string | null
   setEntities: (entities: string[]) => void
+  onSelect: (entity: string) => void
 }
 
-function EntitySection({ entities, setEntities }: EntitySectionProps) {
+function EntitySection({ entities, attributes, activeEntity, setEntities, onSelect }: EntitySectionProps) {
+  const [newEntity, setNewEntity] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const colours = coloursForEntities(entities)
+
+  const handleAddEntity = () => {
+    const name = newEntity.trim()
+
+    if (name === "") {
+      return
+    }
+
+    if (entities.includes(name) || name === GLOBAL_ATTRIBUTE_KEY) {
+      setError("That entity already exists.")
+      return
+    }
+
+    setEntities([...entities, name])
+    setNewEntity("")
+    setError(null)
+    onSelect(name)
+  }
+
+
   return (
     <>
       <Text fz={16}>
         Entities
       </Text>
 
-      <Text fz={12} mb={10} c="dimmed">
-        The high-level nouns/categories of information you want to capture during annotation (e.g. 'Person' and 'Prescription').
+      <Text fz={12} mb={12} c="dimmed">
+        The categories of information you want to capture (e.g. 'Person' and 'Prescription'). Select one to edit its attributes.
       </Text>
 
-      <TagsInput
-        placeholder="Start typing to create an entity"
-        data={entities}
-        value={entities}
-        onChange={(values) => setEntities(values)}
-      />
+      <Group gap={10}>
+        {entities.map((entity) => {
+          const count = attributes.filter((attribute) => attribute.entity === entity).length
+          const active = entity === activeEntity
+
+          return (
+            <Group
+              key={entity}
+              gap={0}
+              wrap="nowrap"
+              style={{
+                backgroundColor: colours[entity],
+                borderRadius: 6,
+                outline: active ? "2px solid var(--mantine-primary-color-filled)" : "none",
+                outlineOffset: 2,
+              }}
+            >
+              <UnstyledButton
+                aria-pressed={active}
+                onClick={() => onSelect(entity)}
+                px={8}
+                py={4}
+                fz={14}
+                style={{ color: "#333333" }}
+              >
+                {entity}
+
+                {count > 0 && (
+                  <Text span fz={12} ml={6} style={{ opacity: 0.6 }}>
+                    {count}
+                  </Text>
+                )}
+              </UnstyledButton>
+
+              <CloseButton
+                size="sm"
+                mr={4}
+                aria-label={`Remove ${entity}`}
+                style={{ color: "#333333" }}
+                variant="transparent"
+                onClick={() => setEntities(entities.filter((other) => other !== entity))}
+              />
+            </Group>
+          )
+        })}
+
+        <TextInput
+          size="xs"
+          w={170}
+          placeholder="Add entity"
+          aria-label="Add entity"
+          value={newEntity}
+          error={error}
+          onChange={(event) => {
+            setNewEntity(event.currentTarget.value)
+            setError(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              handleAddEntity()
+            }
+          }}
+          rightSection={
+            <ActionIcon
+              variant="subtle"
+              size="sm"
+              aria-label="Add entity"
+              disabled={newEntity.trim() === ""}
+              onClick={handleAddEntity}
+            >
+              <IconPlus size={14} />
+            </ActionIcon>
+          }
+        />
+      </Group>
     </>
   )
 }
 
 interface AttributeSectionProps {
-  entities: string[]
+  entity: string | null
   attributes: Attribute[]
   setAttributes: (attributes: Attribute[]) => void
 }
 
-function AttributeSection({ entities, attributes, setAttributes }: AttributeSectionProps) {
-  const [attributeValues, setAttributeValues] = useState<string[]>([])
+function AttributeSection({ entity, attributes, setAttributes }: AttributeSectionProps) {
+  const [editingIndex, setEditingIndex] = useState<number | "new" | null>(null)
 
-  const form = useForm<AddAttributeForm>({
-    initialValues: {
-      entity: "",
-      name: "",
-      allowCustomValues: false,
-    }
-  })
+  if (entity === null) {
+    return (
+      <Text fz={13} c="dimmed">
+        Add an entity to start building your config.
+      </Text>
+    )
+  }
 
-  const handleAddAttribute = (submitted: AddAttributeForm) => {
-    if (submitted.entity === "") {
-      form.setFieldError("entity", "You must select an entity.")
-      return
-    }
+  const isGlobal = entity === GLOBAL_ATTRIBUTE_KEY
+  const items = attributes
+    .map((attribute, index) => ({ attribute, index }))
+    .filter(({ attribute }) => attribute.entity === entity)
 
-    if (submitted.name === "") {
-      form.setFieldError("name", "You must enter an attribute name.")
-      return
-    }
-
-    if (attributeValues.length === 0 && !submitted.allowCustomValues) {
-      form.setFieldError("allowCustomValues", "You must enter at least one attribute value, or allow custom attribute values.")
-      return
-    }
-
-    const addedAttribute: Attribute = {
-      entity: submitted.entity,
-      name: submitted.name,
-      values: attributeValues,
-      allowCustomValues: submitted.allowCustomValues,
-    }
-
-    const isUnique = attributes
-      .filter((attribute) => (
-        attribute.entity === addedAttribute.entity &&
-        attribute.name === addedAttribute.name
-      ))
-      .length === 0
-
-    if (isUnique) {
-      setAttributes([addedAttribute, ...attributes])
-      setAttributeValues([])
-      form.setValues({
-        entity: submitted.entity,
-        name: "",
-        allowCustomValues: false,
-      })
-      form.clearErrors()
+  const handleSave = (saved: Attribute) => {
+    if (editingIndex === "new") {
+      setAttributes([...attributes, saved])
     } else {
-      notify.error("An attribute with that name already exists for the related entity.")
+      setAttributes(attributes.map((attribute, index) => index === editingIndex ? saved : attribute))
     }
+
+    setEditingIndex(null)
   }
 
   return (
-    <form onSubmit={form.onSubmit(handleAddAttribute)}>
-      <Text fz={16}>
-        Attributes <span style={{ opacity: 0.5 }}>(optional)</span>
-      </Text>
+    <>
+      <Group justify="space-between" align="flex-start" wrap="nowrap" mb={10}>
+        <div>
+          <Text fz={16}>
+            {isGlobal ? "Shared attributes" : `Attributes of ${entity}`}
+          </Text>
 
-      <Text fz={12} mb={10} c="dimmed">
-        The properties of an entity (e.g. 'Name' and 'Date of Birth' for the 'Person' entity).
-      </Text>
+          <Text fz={12} c="dimmed">
+            {isGlobal
+              ? "Details that apply to every entity (e.g. 'Negated')."
+              : "The details that describe this entity (e.g. 'Dose' for a 'Prescription')."}
+          </Text>
+        </div>
 
-      <Select
-        label="Related entity"
-        placeholder="Select an entity"
-        data={[
-          ...entities,
-          {
-            value: GLOBAL_ATTRIBUTE_KEY,
-            label: "Global (shared across all entities)",
-          },
-        ]}
-        mb={15}
-        {...form.getInputProps("entity")}
-      />
+        {editingIndex === null && (
+          <Button
+            variant="light"
+            size="xs"
+            style={{ flexShrink: 0 }}
+            leftSection={<IconPlus size={14} />}
+            onClick={() => setEditingIndex("new")}
+          >
+            Add attribute
+          </Button>
+        )}
+      </Group>
 
-      <TextInput
-        label="Attribute name"
-        placeholder="Attribute name (e.g. 'Name')"
-        mb={15}
-        {...form.getInputProps("name")}
-      />
+      {editingIndex !== null && (
+        <AttributeForm
+          key={editingIndex}
+          initial={editingIndex === "new" ? { ...EMPTY_ATTRIBUTE, entity } : attributes[editingIndex]}
+          isNew={editingIndex === "new"}
+          otherAttributes={attributes.filter((_, index) => index !== editingIndex)}
+          onSave={handleSave}
+          onCancel={() => setEditingIndex(null)}
+        />
+      )}
 
-      <TagsInput
-        label="Attribute values"
-        description="The possible values this attribute can have (e.g. 'mg' and 'ml' for a 'Drug Dose' attribute)."
-        placeholder="Start typing to add attribute values"
-        data={attributeValues}
-        value={attributeValues}
-        mb={20}
-        onChange={(values) => setAttributeValues(values)}
-      />
+      {editingIndex === null && items.length === 0 && (
+        <Text fz={13} c="dimmed">
+          No attributes yet.
+        </Text>
+      )}
 
-      <Checkbox
-        mb={10}
-        checked={form.values.allowCustomValues}
-        label={
-          <>
-            Allow custom attribute values
+      {editingIndex === null && items.map(({ attribute, index }) => (
+        <Group key={attribute.name} justify="space-between" wrap="nowrap" gap="xs" py={2}>
+          <Text fz={14} truncate style={{ minWidth: 0 }}>
+            {attribute.name}
 
-            <Text fz={12} c="dimmed">
-              Enable users to add custom attribute values as they annotate.
+            <Text span fz={12} c="dimmed">
+              {" "}{describeAttributeValues(attribute)}
             </Text>
-          </>
-        }
-        {...form.getInputProps("allowCustomValues")}
-      />
+          </Text>
 
-      <Button
-        mt={10}
-        variant="light"
-        type="submit"
-      >
-        Add attribute
-      </Button>
-    </form>
+          <Group gap={2} wrap="nowrap">
+            <Tooltip label="Edit">
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                aria-label={`Edit ${attribute.name}`}
+                onClick={() => setEditingIndex(index)}
+              >
+                <IconPencil size={16} />
+              </ActionIcon>
+            </Tooltip>
+
+            <Tooltip label="Remove">
+              <ActionIcon
+                variant="subtle"
+                color="red"
+                aria-label={`Remove ${attribute.name}`}
+                onClick={() => setAttributes(attributes.filter((_, i) => i !== index))}
+              >
+                <IconTrashX size={16} />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
+        </Group>
+      ))}
+    </>
   )
 }
 
-interface PreviewSectionProps {
-  config: IConfig
+const EMPTY_ATTRIBUTE: Attribute = {
+  entity: "",
+  name: "",
+  values: [],
+  allowCustomValues: false,
 }
 
-function PreviewSection({ config }: PreviewSectionProps) {
+function describeAttributeValues(attribute: Attribute): string {
+  if (attribute.values.length === 0) {
+    return "Custom values"
+  }
+
+  const values = attribute.values.join(", ")
+
+  return attribute.allowCustomValues ? `${values}, or custom values` : values
+}
+
+interface AttributeFormProps {
+  initial: Attribute
+  isNew: boolean
+  otherAttributes: Attribute[]
+  onSave: (attribute: Attribute) => void
+  onCancel: () => void
+}
+
+function AttributeForm({ initial, isNew, otherAttributes, onSave, onCancel }: AttributeFormProps) {
+  const [name, setName] = useState(initial.name)
+  const [values, setValues] = useState(initial.values)
+  const [allowCustomValues, setAllowCustomValues] = useState(initial.allowCustomValues)
+  const [error, setError] = useState<string | null>(null)
+
+  const handleSubmit = () => {
+    const trimmedName = name.trim()
+
+    if (trimmedName === "") {
+      setError("Enter an attribute name.")
+      return
+    }
+
+    if (otherAttributes.some((other) => other.entity === initial.entity && other.name === trimmedName)) {
+      setError("This entity already has an attribute with that name.")
+      return
+    }
+
+    onSave({
+      entity: initial.entity,
+      name: trimmedName,
+      values,
+      allowCustomValues: allowCustomValues || values.length === 0,
+    })
+  }
+
   return (
-    <>
-      <Text fz={16}>
-        Live Preview
+    <Paper withBorder p="md">
+      <Text fz={14} fw={500} mb={10}>
+        {isNew ? "New attribute" : `Edit ${initial.name}`}
       </Text>
 
-      <ScrollArea style={{ height: 500 }}>
-        <Grid>
-          <Grid.Col span={12}>
-            <Text size="md">
-              Entities
-            </Text>
+      <TextInput
+        label="Name"
+        placeholder="e.g. Dose"
+        data-autofocus
+        autoFocus
+        value={name}
+        error={error}
+        mb={12}
+        onChange={(event) => {
+          setName(event.currentTarget.value)
+          setError(null)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault()
+            handleSubmit()
+          }
+        }}
+      />
 
-            <Text c="dimmed" fz={14}>
-              These are the high-level concepts you intend to capture.
-            </Text>
-          </Grid.Col>
+      <TagsInput
+        label="Values"
+        description={values.length === 0 ? "As it's blank, custom values will be allowed." : "Annotators choose from these values."}
+        placeholder={values.length === 0 ? "e.g. mg, ml" : undefined}
+        value={values}
+        mb={12}
+        onChange={setValues}
+      />
 
-          <Grid.Col span={12}>
-            <EntityConfig config={config} />
-          </Grid.Col>
+      {values.length > 0 && (
+        <Checkbox
+          mb={12}
+          label="Also allow custom values"
+          checked={allowCustomValues}
+          onChange={(event) => setAllowCustomValues(event.currentTarget.checked)}
+        />
+      )}
 
-          <Grid.Col span={12}>
-            <Text size="md">
-              Attributes
-            </Text>
+      <Group justify="flex-end" gap="xs">
+        <Button variant="default" size="xs" onClick={onCancel}>
+          Cancel
+        </Button>
 
-            <Text c="dimmed" fz={14}>
-              These are the granular details that describe each entity.
-            </Text>
-          </Grid.Col>
-
-          <Grid.Col span={12}>
-            <AttributeConfig config={config} />
-          </Grid.Col>
-        </Grid>
-      </ScrollArea>
-    </>
+        <Button size="xs" onClick={handleSubmit}>
+          {isNew ? "Add" : "Save"}
+        </Button>
+      </Group>
+    </Paper>
   )
 }
 
