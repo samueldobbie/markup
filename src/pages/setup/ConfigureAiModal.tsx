@@ -241,7 +241,7 @@ function ConfigureAiModal({
     const baseUrl = form.values.baseUrl.trim()
 
     if (baseUrl === "") {
-      form.setFieldError("baseUrl", "Enter a base URL")
+      form.setFieldError("baseUrl", "Enter the full chat completions URL")
       return
     }
 
@@ -329,7 +329,7 @@ function ConfigureAiModal({
       const baseUrl = values.baseUrl.trim()
 
       if (baseUrl === "") {
-        form.setFieldError("baseUrl", "Enter a base URL")
+        form.setFieldError("baseUrl", "Enter the full chat completions URL")
         return
       }
 
@@ -337,7 +337,7 @@ function ConfigureAiModal({
 
       if (values.apiKey.trim() === "" && apiKeyLast4 && baseUrlChanged) {
         setSavedKeyMode("replacing")
-        form.setFieldError("apiKey", "Enter the API key again when changing the base URL")
+        form.setFieldError("apiKey", "Enter the API key again when changing the URL")
         return
       }
 
@@ -522,8 +522,9 @@ function ConfigureAiModal({
           {custom && (
             <Grid.Col span={12}>
               <TextInput
-                label="Base URL"
-                placeholder="http://127.0.0.1:11434/v1"
+                label="Chat completions URL"
+                description="The full URL of the endpoint. Requests are sent to exactly this address."
+                placeholder="http://127.0.0.1:11434/v1/chat/completions"
                 {...form.getInputProps("baseUrl")}
               />
             </Grid.Col>

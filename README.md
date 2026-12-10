@@ -32,20 +32,15 @@ To use AI suggestions, open a workspace, click **Configure AI**, and pick Claude
 
 Markup does not call a Markup-hosted model. Each workspace points at **your** HTTP API. That API must speak the OpenAI Chat Completions protocol.
 
-Markup sends:
+With the Claude and OpenAI presets there is no URL to enter. For **Custom**, Markup sends:
 
 ```
-POST {base URL}/chat/completions
+POST {chat completions URL}
 Content-Type: application/json
 Authorization: Bearer {API key}   # omitted if you leave the API key blank
 ```
 
-Do not include `/chat/completions` in the base URL. These are equivalent:
-
-| Base URL | Request URL |
-|---|---|
-| `https://api.openai.com/v1` | `https://api.openai.com/v1/chat/completions` |
-| `http://127.0.0.1:8080` | `http://127.0.0.1:8080/chat/completions` |
+Enter the full URL of the endpoint, including `/chat/completions` if your server uses that path. Markup posts to exactly the URL you enter and adds nothing to it.
 
 Request body:
 
@@ -82,16 +77,16 @@ Entity suggestions parse `{"entity": "<name>"}`. Attribute suggestions parse a f
 
 Examples:
 
-| Provider | Base URL | Model | API key |
+| Provider | Chat completions URL | Model | API key |
 |---|---|---|---|
-| Claude | `https://api.anthropic.com/v1` | `claude-sonnet-5-5` | `sk-ant-...` |
-| OpenAI | `https://api.openai.com/v1` | `gpt-6.2-sol` | `sk-...` |
-| Ollama (Custom) | `http://127.0.0.1:11434/v1` | `llama3.2` | blank or any placeholder |
-| Single-model proxy (Custom) | `https://your-proxy.example` | blank | blank, or Bearer token if you require auth |
+| Claude | set by the preset | `claude-sonnet-5-5` | `sk-ant-...` |
+| OpenAI | set by the preset | `gpt-6.2-sol` | `sk-...` |
+| Ollama (Custom) | `http://127.0.0.1:11434/v1/chat/completions` | `llama3.2` | blank or any placeholder |
+| Single-model proxy (Custom) | `https://your-proxy.example/suggest` | blank | blank, or Bearer token if you require auth |
 
-A local or private endpoint with no model name and no key is valid: set only the base URL.
+A local or private endpoint with no model name and no key is valid: set only the URL.
 
-Model suggestions come from `GET {baseUrl}/models` (for Claude, the native Models API). On **Custom**, the refresh button in the Model field loads them on demand; servers without that endpoint still work, you just type the model name.
+Model suggestions come from the provider's `/models` endpoint (for Claude, the native Models API). On **Custom**, the refresh button in the Model field loads them on demand: for a URL ending in `/chat/completions`, that ending is replaced with `/models`. Servers without that endpoint, or with a URL that does not end in `/chat/completions`, still work; you just type the model name.
 
 # Deploy
 

@@ -78,7 +78,7 @@ describe("listProviderModels", () => {
       data: [{ id: "llama3.2" }, { id: "nomic-embed-text" }, { id: "llama3.2" }, { id: "  " }, { nope: true }],
     }))
 
-    const models = await listProviderModels({ baseUrl: "http://127.0.0.1:11434/v1", apiKey: "" })
+    const models = await listProviderModels({ baseUrl: "http://127.0.0.1:11434/v1/chat/completions", apiKey: "" })
 
     expect(models).toEqual([
       { id: "llama3.2", label: "llama3.2" },
@@ -87,10 +87,26 @@ describe("listProviderModels", () => {
     expect(fetchMock.mock.calls[0][1].headers).toEqual({})
   })
 
+  it("derives a custom server's model list URL from its chat completions URL", async () => {
+    fetchMock.mockResolvedValue(json({ data: [] }))
+
+    await listProviderModels({ baseUrl: "http://127.0.0.1:11434/v1/chat/completions?api-version=1", apiKey: "" })
+
+    expect(fetchMock.mock.calls[0][0]).toBe("http://127.0.0.1:11434/v1/models")
+  })
+
+  it("does not guess a model list URL for other custom endpoints", async () => {
+    const error = await failure(listProviderModels({ baseUrl: "https://proxy.example/suggest", apiKey: "" }))
+
+    expect(error.status).toBe(502)
+    expect(error.message).toBe("The model list can only be loaded for URLs ending in /chat/completions")
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it("returns an empty list for an unrecognised payload", async () => {
     fetchMock.mockResolvedValue(json({ object: "list" }))
 
-    expect(await listProviderModels({ baseUrl: "http://localhost:8000/v1", apiKey: "" })).toEqual([])
+    expect(await listProviderModels({ baseUrl: "http://localhost:8000/v1/chat/completions", apiKey: "" })).toEqual([])
   })
 
   it("reports a rejected key as a client error", async () => {
@@ -109,7 +125,7 @@ describe("listProviderModels", () => {
     fetchMock.mockResolvedValueOnce(new Response("<html>", { status: 200 }))
 
     for (let i = 0; i < 4; i += 1) {
-      const error = await failure(listProviderModels({ baseUrl: "http://localhost:8000/v1", apiKey: "" }))
+      const error = await failure(listProviderModels({ baseUrl: "http://localhost:8000/v1/chat/completions", apiKey: "" }))
       expect(error.status).toBe(502)
     }
   })

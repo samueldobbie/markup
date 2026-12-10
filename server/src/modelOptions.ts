@@ -1,4 +1,5 @@
 import { HTTPException } from "hono/http-exception"
+import { modelListUrl } from "./modelUrl.js"
 
 export interface ModelOption {
   id: string
@@ -123,8 +124,12 @@ function listHeaders(baseUrl: string, apiKey: string): Record<string, string> {
 }
 
 export async function listProviderModels(args: ListArgs): Promise<ModelOption[]> {
-  const base = args.baseUrl.replace(/\/$/, "")
-  const url = isAnthropic(base) ? `${base}/models?limit=1000` : `${base}/models`
+  const base = args.baseUrl
+  const url = modelListUrl(base)
+
+  if (url === null) {
+    throw new HTTPException(502, { message: "The model list can only be loaded for URLs ending in /chat/completions" })
+  }
 
   let response: Response
 

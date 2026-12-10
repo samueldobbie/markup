@@ -81,11 +81,11 @@ export function parseBaseUrl(input: string): string {
   try {
     parsed = new URL(input)
   } catch {
-    throw new HTTPException(400, { message: "Model base URL is invalid" })
+    throw new HTTPException(400, { message: "Model URL is invalid" })
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new HTTPException(400, { message: "Model base URL must be http or https" })
+    throw new HTTPException(400, { message: "Model URL must be http or https" })
   }
 
   return parsed.toString().replace(/\/$/, "")

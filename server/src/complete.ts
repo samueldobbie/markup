@@ -1,4 +1,5 @@
 import { HTTPException } from "hono/http-exception"
+import { chatCompletionsUrl } from "./modelUrl.js"
 
 function parseJsonContent(content: string): unknown {
   const trimmed = content.trim()
@@ -20,7 +21,7 @@ interface CompleteArgs {
 }
 
 export async function completeJson(args: CompleteArgs): Promise<unknown> {
-  const url = `${args.baseUrl.replace(/\/$/, "")}/chat/completions`
+  const url = chatCompletionsUrl(args.baseUrl)
   const messages = [
     {
       role: "system",

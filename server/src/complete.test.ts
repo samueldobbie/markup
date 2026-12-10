@@ -41,6 +41,20 @@ describe("completeJson", () => {
     })
   })
 
+  it("posts to a custom URL exactly as given", async () => {
+    fetchMock.mockImplementation(async () => chatResponse("{}"))
+
+    await completeJson({ ...args, baseUrl: "http://127.0.0.1:11434/v1/chat/completions" })
+    await completeJson({ ...args, baseUrl: "https://proxy.example/openai/suggest?api-version=1" })
+    await completeJson({ ...args, baseUrl: "http://127.0.0.1:8080" })
+
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "http://127.0.0.1:11434/v1/chat/completions",
+      "https://proxy.example/openai/suggest?api-version=1",
+      "http://127.0.0.1:8080",
+    ])
+  })
+
   it("omits the key, model and temperature when they do not apply", async () => {
     fetchMock.mockResolvedValueOnce(chatResponse("{}"))
 
