@@ -32,6 +32,27 @@ describe("parseStandoffConfig", () => {
     })
   })
 
+  it("allows custom values for attributes without listed values", () => {
+    const content = [
+      "[entities]",
+      "Drug",
+      "",
+      "[attributes]",
+      "Dose Arg:Drug, Value:",
+      "Note Arg:<ENTITY>, Value:",
+    ].join("\n")
+
+    expect(parseStandoffConfig(content)).toEqual({
+      entities: [
+        {
+          name: "Drug",
+          attributes: [{ name: "Dose", values: [], allowCustomValues: true }],
+        },
+      ],
+      globalAttributes: [{ name: "Note", values: [], allowCustomValues: true }],
+    })
+  })
+
   it("matches section headers case-insensitively", () => {
     expect(parseStandoffConfig("[ENTITIES]\nDrug\n").entities).toEqual([
       { name: "Drug", attributes: [] },
@@ -48,7 +69,7 @@ describe("parseJsonConfig and isValidConfig", () => {
     entities: [
       { name: "Drug", attributes: [{ name: "Route", values: ["oral"], allowCustomValues: true }] },
     ],
-    globalAttributes: [{ name: "Negated", values: [], allowCustomValues: false }],
+    globalAttributes: [{ name: "Negated", values: ["yes", "no"], allowCustomValues: false }],
   }
 
   it("round-trips a valid config", () => {
@@ -56,6 +77,39 @@ describe("parseJsonConfig and isValidConfig", () => {
 
     expect(parsed).toEqual(config)
     expect(isValidConfig(parsed)).toBe(true)
+  })
+
+  it("allows custom values for stored attributes without listed values", () => {
+    const stored = {
+      entities: [
+        {
+          name: "Drug",
+          attributes: [
+            { name: "Dose", values: [], allowCustomValues: false },
+            { name: "Route", values: ["oral"], allowCustomValues: false },
+          ],
+        },
+      ],
+      globalAttributes: [{ name: "Note", values: [], allowCustomValues: false }],
+    }
+
+    expect(parseJsonConfig(JSON.stringify(stored))).toEqual({
+      entities: [
+        {
+          name: "Drug",
+          attributes: [
+            { name: "Dose", values: [], allowCustomValues: true },
+            { name: "Route", values: ["oral"], allowCustomValues: false },
+          ],
+        },
+      ],
+      globalAttributes: [{ name: "Note", values: [], allowCustomValues: true }],
+    })
+  })
+
+  it("leaves malformed configs for validation to reject", () => {
+    expect(parseJsonConfig("null")).toBeNull()
+    expect(isValidConfig(parseJsonConfig(JSON.stringify({ entities: [{ name: "Drug" }] })))).toBe(false)
   })
 
   it.each([

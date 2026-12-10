@@ -44,7 +44,7 @@ function parseStandoffConfig(content: string): IConfig {
       globalAttributes.push({
         name: attributeName,
         values: attributeOptions,
-        allowCustomValues: false,
+        allowCustomValues: attributeOptions.length === 0,
       })
     } else {
       const targetEntityIndex = entities.findIndex(e => e.name === targetEntity)
@@ -53,7 +53,7 @@ function parseStandoffConfig(content: string): IConfig {
         entities[targetEntityIndex].attributes.push({
           name: attributeName,
           values: attributeOptions,
-          allowCustomValues: false,
+          allowCustomValues: attributeOptions.length === 0,
         })
       }
     }
