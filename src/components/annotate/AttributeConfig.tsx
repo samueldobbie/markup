@@ -1,5 +1,5 @@
 import { useAnnotateStore } from "storage/state/Annotate"
-import { Group, Grid, Select, Text, TextInput } from "@mantine/core"
+import { Autocomplete, Group, Grid, Select, Text } from "@mantine/core"
 import { IConfig, IConfigAttribute } from "pages/setup/ConfigTable"
 import { useState, useEffect } from "react"
 
@@ -79,13 +79,13 @@ function AttributeConfig({ config }: Props) {
               return (
                 <Grid.Col span={12} key={index}>
                   {attribute.allowCustomValues ? (
-                    <TextInput
+                    <Autocomplete
+                      data={attribute.values}
                       placeholder={attribute.name}
                       size="sm"
                       value={populatedAttributes[attribute.name] ?? ""}
-                      onChange={(event) => {
+                      onChange={(value) => {
                         const copy = { ...populatedAttributes }
-                        const value = event.currentTarget.value
 
                         if (value) {
                           copy[attribute.name] = value
