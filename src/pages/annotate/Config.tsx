@@ -83,6 +83,7 @@ function Config({ workspace }: SectionProps) {
         }))
 
         setAvailableOntologies(data)
+        setSelectedOntologyId(data[0]?.value ?? null)
       })
       .catch((e) => notify.error("Failed to load available ontologies.", e))
   }, [workspace.id])
@@ -450,6 +451,7 @@ function Config({ workspace }: SectionProps) {
                   <Grid.Col span={12}>
                     <Select
                       data={availableOntologies}
+                      value={selectedOntologyId}
                       placeholder="Ontology"
                       size="sm"
                       searchable
