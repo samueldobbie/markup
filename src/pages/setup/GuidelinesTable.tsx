@@ -4,6 +4,7 @@ import { DataTable } from "mantine-datatable"
 import { useEffect, useState } from "react"
 import { database } from "storage/database/Database"
 import notify from "utils/Notifications"
+import { confirmDelete } from "utils/ConfirmDelete"
 import { SectionProps } from "./Setup"
 
 export interface WorkspaceGuideline {
@@ -96,12 +97,16 @@ function GuidelinesTable({ workspace }: SectionProps) {
                   <ActionIcon
                     color="brand"
                     variant="subtle"
-                    onClick={() => {
-                      database
-                        .deleteWorkspaceGuideline(guideline.id)
-                        .then(() => setGuidelines([]))
-                        .catch((e) => notify.error("Failed to delete guideline.", e))
-                    }}
+                    onClick={() => confirmDelete({
+                      title: <>Are you sure you want to delete '{guideline.name}'?</>,
+                      message: "These guidelines will be irreversibly deleted for all collaborators.",
+                      onConfirm: () => {
+                        database
+                          .deleteWorkspaceGuideline(guideline.id)
+                          .then(() => setGuidelines([]))
+                          .catch((e) => notify.error("Failed to delete guideline.", e))
+                      },
+                    })}
                   >
                     <IconTrashX
                       size={16}

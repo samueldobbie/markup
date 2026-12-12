@@ -4,6 +4,7 @@ import { DataTable } from "mantine-datatable"
 import { useEffect, useState } from "react"
 import { database, WorkspaceDocumentWithAnnotationCount } from "storage/database/Database"
 import notify from "utils/Notifications"
+import { confirmDelete } from "utils/ConfirmDelete"
 import { parseJsonAnnotations } from "./ParseJsonAnnotations"
 import { parseStandoffAnnotations } from "./ParseStandoffAnnotations"
 import { SectionProps } from "./Setup"
@@ -222,10 +223,18 @@ function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus }: Secti
                     onClick={(event: any) => {
                       event.stopPropagation()
 
-                      database
-                        .deleteWorkspaceDocument(document.id)
-                        .then(refresh)
-                        .catch((e) => notify.error("Failed to delete document.", e))
+                      confirmDelete({
+                        title: <>Are you sure you want to delete '{document.name}'?</>,
+                        message: document.annotation_count > 0
+                          ? `This document and its ${document.annotation_count} ${document.annotation_count === 1 ? "annotation" : "annotations"} will be irreversibly deleted for all collaborators.`
+                          : "This document will be irreversibly deleted for all collaborators.",
+                        onConfirm: () => {
+                          database
+                            .deleteWorkspaceDocument(document.id)
+                            .then(refresh)
+                            .catch((e) => notify.error("Failed to delete document.", e))
+                        },
+                      })
                     }}
                   >
                     <IconTrashX

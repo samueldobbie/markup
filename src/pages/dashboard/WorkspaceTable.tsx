@@ -10,6 +10,7 @@ import { ModalProps } from "./Interfaces"
 import { toSetupUrl } from "utils/Path"
 import { openConfirmModal } from "@mantine/modals"
 import notify from "utils/Notifications"
+import { confirmDelete } from "utils/ConfirmDelete"
 
 function WorkspaceTable() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
@@ -338,7 +339,12 @@ function ManageCollaboratorsModal({
                     <ActionIcon
                       variant="subtle"
                       c="red"
-                      onClick={() => handleRemoveCollaborator(collaboratorEmail)}
+                      onClick={() => confirmDelete({
+                        title: <>Are you sure you want to remove {collaboratorEmail}?</>,
+                        message: "They will lose access to this workspace. Their existing annotations are kept.",
+                        confirmLabel: "Remove",
+                        onConfirm: () => handleRemoveCollaborator(collaboratorEmail),
+                      })}
                     >
                       <IconTrashX size={16} />
                     </ActionIcon>
