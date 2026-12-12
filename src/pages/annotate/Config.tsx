@@ -1,8 +1,8 @@
-import { useAnnotateStore } from "storage/state/Annotate"
+import { ONTOLOGY_CODE_ATTRIBUTE, ONTOLOGY_NAME_ATTRIBUTE, useAnnotateStore } from "storage/state/Annotate"
 import { Anchor, Button, Card, Code, Grid, Group, Select, Stack, Text } from "@mantine/core"
 import { notifications } from "@mantine/notifications"
 import { RawAnnotation, WorkspaceAnnotation, database } from "storage/database/Database"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { SectionProps } from "./Annotate"
 import { parseJsonConfig } from "pages/annotate/ParseJsonConfig"
 import { OntologyConcept } from "pages/dashboard/OntologyTable"
@@ -89,16 +89,48 @@ function Config({ workspace }: SectionProps) {
   }, [workspace.id])
 
   useEffect(() => {
+    setSelectedOntologyConcepts([])
+
     if (selectedOntologyId == null) {
-      setSelectedOntologyConcepts([])
-      setActiveOntologyConcept({ name: "", code: "" })
-    } else {
-      database
-        .getOntologyConcepts(selectedOntologyId)
-        .then(setSelectedOntologyConcepts)
-        .catch((e) => notify.error("Failed to load ontology concepts.", e))
+      return
     }
-  }, [selectedOntologyId, setActiveOntologyConcept])
+
+    let cancelled = false
+
+    database
+      .getOntologyConcepts(selectedOntologyId)
+      .then((concepts) => {
+        if (!cancelled) {
+          setSelectedOntologyConcepts(concepts)
+        }
+      })
+      .catch((e) => notify.error("Failed to load ontology concepts.", e))
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedOntologyId])
+
+  const changeOntology = (ontologyId: string | null) => {
+    setSelectedOntologyId(ontologyId)
+    setActiveOntologyConcept({ name: "", code: "" })
+  }
+
+  const conceptOptions = useMemo(() => {
+    const options = new Map<string, string>()
+
+    if (activeOntologyConcept.code) {
+      options.set(activeOntologyConcept.code, activeOntologyConcept.name)
+    }
+
+    for (const concept of selectedOntologyConcepts) {
+      if (!options.has(concept.code)) {
+        options.set(concept.code, concept.name)
+      }
+    }
+
+    return [...options].map(([code, name]) => ({ label: `${name} (${code})`, value: code }))
+  }, [selectedOntologyConcepts, activeOntologyConcept])
 
   useEffect(() => {
     if (proposedAnnotation && document) {
@@ -115,6 +147,8 @@ function Config({ workspace }: SectionProps) {
       return
     }
 
+    setActiveOntologyConcept({ name: "", code: "" })
+
     if (pendingSuggestion) {
       setActiveEntity(pendingSuggestion.entity)
       setPopulatedAttributes(pendingSuggestion.attributes)
@@ -123,7 +157,7 @@ function Config({ workspace }: SectionProps) {
 
     setActiveEntity("")
     setPopulatedAttributes({})
-  }, [proposedAnnotation, pendingSuggestion, editingAnnotation, document, config, setActiveEntity, setPopulatedAttributes])
+  }, [proposedAnnotation, pendingSuggestion, editingAnnotation, document, config, setActiveEntity, setPopulatedAttributes, setActiveOntologyConcept])
 
   useEffect(() => {
     if (selectedText === "") {
@@ -199,9 +233,12 @@ function Config({ workspace }: SectionProps) {
       ...populatedAttributes,
     }
 
+    delete allAttributes[ONTOLOGY_NAME_ATTRIBUTE]
+    delete allAttributes[ONTOLOGY_CODE_ATTRIBUTE]
+
     if (activeOntologyConcept.name && activeOntologyConcept.code) {
-      allAttributes["ontologyName"] = activeOntologyConcept.name
-      allAttributes["ontologyCode"] = activeOntologyConcept.code
+      allAttributes[ONTOLOGY_NAME_ATTRIBUTE] = activeOntologyConcept.name
+      allAttributes[ONTOLOGY_CODE_ATTRIBUTE] = activeOntologyConcept.code
     }
 
     return allAttributes
@@ -296,6 +333,7 @@ function Config({ workspace }: SectionProps) {
     setSuggestedEntity("")
     setSuggestedAttributes({})
     setPopulatedAttributes({})
+    setActiveOntologyConcept({ name: "", code: "" })
     setProposedAnnotation(null)
     setPendingSuggestion(null)
   }
@@ -455,25 +493,23 @@ function Config({ workspace }: SectionProps) {
                       placeholder="Ontology"
                       size="sm"
                       searchable
-                      onChange={setSelectedOntologyId}
+                      onChange={changeOntology}
                     />
                   </Grid.Col>
 
                   <Grid.Col span={12}>
                     <Select
-                      data={selectedOntologyConcepts.map(concept => {
-                        return {
-                          label: `${concept.name} (${concept.code})`,
-                          value: concept.code,
-                        }
-                      })}
+                      data={conceptOptions}
+                      value={activeOntologyConcept.code || null}
                       placeholder="Concept"
                       size="sm"
                       searchable
                       clearable
                       limit={100}
                       onChange={(code) => {
-                        const name = selectedOntologyConcepts.find(concept => concept.code === code)?.name
+                        const name = code === activeOntologyConcept.code
+                          ? activeOntologyConcept.name
+                          : selectedOntologyConcepts.find(concept => concept.code === code)?.name
 
                         setActiveOntologyConcept({
                           code: code ?? "",

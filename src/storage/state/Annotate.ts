@@ -7,6 +7,21 @@ import { DocumentAnnotationSuggestion } from "utils/Suggest"
 
 const MAX_HISTORY = 100
 
+export const ONTOLOGY_NAME_ATTRIBUTE = "ontologyName"
+export const ONTOLOGY_CODE_ATTRIBUTE = "ontologyCode"
+
+const NO_ONTOLOGY_CONCEPT: OntologyConcept = { name: "", code: "" }
+
+function ontologyConceptOf(annotation: WorkspaceAnnotation): OntologyConcept {
+  const attributes = (annotation.attributes ?? {}) as Record<string, unknown>
+  const name = attributes[ONTOLOGY_NAME_ATTRIBUTE]
+  const code = attributes[ONTOLOGY_CODE_ATTRIBUTE]
+
+  return typeof name === "string" && typeof code === "string" && name && code
+    ? { name, code }
+    : NO_ONTOLOGY_CONCEPT
+}
+
 export interface AnnotationChange {
   type: "add" | "delete" | "update"
   documentId: string
@@ -57,10 +72,7 @@ export const useAnnotateStore = create<AnnotateStore>((set) => ({
   activeEntity: "",
   entityColours: {},
   populatedAttributes: {},
-  activeOntologyConcept: {
-    name: "",
-    code: "",
-  },
+  activeOntologyConcept: NO_ONTOLOGY_CONCEPT,
   documentCount: 0,
   documentIndex: 0,
   document: null,
@@ -89,14 +101,20 @@ export const useAnnotateStore = create<AnnotateStore>((set) => ({
     pendingSuggestion: null,
     proposedAnnotation: { tag: "", start: annotation.start_index, end: annotation.end_index, color: "" },
     activeEntity: annotation.entity,
+    activeOntologyConcept: ontologyConceptOf(annotation),
     populatedAttributes: Object.fromEntries(
-      Object.entries(annotation.attributes ?? {}).filter(([, value]) => typeof value === "string"),
+      Object.entries(annotation.attributes ?? {}).filter(([name, value]) => (
+        typeof value === "string"
+        && name !== ONTOLOGY_NAME_ATTRIBUTE
+        && name !== ONTOLOGY_CODE_ATTRIBUTE
+      )),
     ) as Record<string, string>,
   }),
   stopEditingAnnotation: () => set({
     editingAnnotation: null,
     proposedAnnotation: null,
     activeEntity: "",
+    activeOntologyConcept: NO_ONTOLOGY_CONCEPT,
     populatedAttributes: {},
   }),
   setHoveredAnnotationId: (hoveredAnnotationId) => set({ hoveredAnnotationId }),
