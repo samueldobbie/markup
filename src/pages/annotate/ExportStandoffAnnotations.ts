@@ -17,34 +17,38 @@ function buildExportRows(annotations: WorkspaceAnnotation[]): string[] {
 
   const addAnnotationRow = (annotation: WorkspaceAnnotation) => {
     const { entity, start_index, end_index, text } = annotation
-    const normalizedText = normalizeText(text)
-    const output = `T${annotationId}\t${entity} ${start_index} ${end_index}\t${normalizedText}\n`
-    rows.push(output)
+    rows.push(`T${annotationId}\t${singleLine(entity)} ${start_index} ${end_index}\t${singleLine(text)}\n`)
   }
 
-  const addAttributeRow = (annotation: WorkspaceAnnotation) => {
-    const { attributes } = annotation
-
-    Object.entries(attributes).forEach(([name, value]) => {
-      const output = `A${attributeId}\t${name} T${annotationId} ${value}\n`
-      rows.push(output)
-      attributeId++
+  const addAttributeRows = (annotation: WorkspaceAnnotation) => {
+    Object.entries(annotation.attributes ?? {}).forEach(([name, value]) => {
+      attributeValues(value).forEach((item) => {
+        rows.push(`A${attributeId}\t${singleLine(name)} T${annotationId} ${singleLine(item)}\n`)
+        attributeId++
+      })
     })
   }
 
   annotations.forEach((annotation: WorkspaceAnnotation) => {
     addAnnotationRow(annotation)
-    addAttributeRow(annotation)
+    addAttributeRows(annotation)
     annotationId++
   })
 
   return rows
 }
 
-function normalizeText(text: string): string {
-  return text
-    .split(/ |\n|\t/)
-    .join("-")
+function attributeValues(value: unknown): string[] {
+  const values = Array.isArray(value) ? value : [value]
+
+  return values
+    .filter((item) => item !== null && item !== undefined && item !== "")
+    .map((item) => typeof item === "object" ? JSON.stringify(item) : String(item))
+}
+
+// Each row must stay on one line. Swapping line breaks for spaces keeps the length, so offsets still match.
+function singleLine(value: string): string {
+  return value.replace(/\r\n|\r|\n/g, (lineBreak) => " ".repeat(lineBreak.length))
 }
 
 export { exportStandoffAnnotations }

@@ -63,7 +63,7 @@ describe("exportStandoffAnnotations", () => {
     expect(await zip.file("note-1.ann")!.async("string")).toBe([
       "T1\tDrug 0 7\taspirin",
       "A1\tRoute T1 oral",
-      "T2\tDose 8 17\t10-mg-daily",
+      "T2\tDose 8 17\t10 mg\tdaily",
       "",
     ].join("\n"))
     expect(await zip.file("note-2.ann")!.async("string")).toBe([
@@ -86,7 +86,44 @@ describe("exportStandoffAnnotations", () => {
         start_index: 4,
         end_index: 12,
         text: "migraine",
-        attributes: { Negated: ["no"], Severity: ["mild"] },
+        attributes: { Negated: "no", Severity: "mild" },
+      },
+    ])
+  })
+
+  it("round-trips spaces, line breaks and list values without changing them", async () => {
+    await exportStandoffAnnotations(
+      [documents[0]],
+      [[
+        annotation({
+          entity: "Adverse event",
+          start_index: 3,
+          end_index: 20,
+          text: "10 mg daily\r\nrash",
+          attributes: { "Onset time": "2 days", Severity: "very\nmild", Sites: ["left arm", "neck"], Empty: "", Missing: null },
+        }),
+      ]],
+    )
+
+    const { zip } = await savedZip()
+    const content = await zip.file("note-1.ann")!.async("string")
+
+    expect(content).toBe([
+      "T1\tAdverse event 3 20\t10 mg daily  rash",
+      "A1\tOnset time T1 2 days",
+      "A2\tSeverity T1 very mild",
+      "A3\tSites T1 left arm",
+      "A4\tSites T1 neck",
+      "",
+    ].join("\n"))
+
+    expect(parseStandoffAnnotations(content)).toEqual([
+      {
+        entity: "Adverse event",
+        start_index: 3,
+        end_index: 20,
+        text: "10 mg daily  rash",
+        attributes: { "Onset time": "2 days", Severity: "very mild", Sites: "left arm" },
       },
     ])
   })
