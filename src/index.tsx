@@ -1,3 +1,10 @@
+// Library styles must load before any component's CSS modules, so the
+// components' own rules (e.g. mobile media queries) win over Mantine's defaults.
+import "@mantine/core/styles.css"
+import "@mantine/notifications/styles.css"
+import "@mantine/dropzone/styles.css"
+import "mantine-datatable/styles.css"
+import "./index.css"
 import { AuthProvider } from "providers/AuthProvider"
 import { createTheme, MantineProvider } from "@mantine/core"
 import { BrowserRouter } from "react-router-dom"
@@ -7,11 +14,6 @@ import { Notifications } from "@mantine/notifications"
 import { useThemeStore } from "storage/state"
 import Navbar from "components/nav/NavBar"
 import { createRoot } from "react-dom/client"
-import "@mantine/core/styles.css"
-import "@mantine/notifications/styles.css"
-import "@mantine/dropzone/styles.css"
-import "mantine-datatable/styles.css"
-import "./index.css"
 
 const cssVariablesResolver = () => ({
   variables: {},
