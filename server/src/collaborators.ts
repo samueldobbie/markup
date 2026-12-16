@@ -4,6 +4,8 @@ import { AuthVariables, requireWorkspaceMember, requireWorkspaceOwner } from "./
 import { readJsonBody } from "./request.js"
 import { supabaseAdmin } from "./supabase.js"
 
+const UNIQUE_VIOLATION = "23505"
+
 export async function getCollaboratorEmails(workspaceId: string): Promise<string[]> {
   const { data: access, error: accessError } = await supabaseAdmin
     .from("workspace_access")
@@ -73,21 +75,6 @@ export async function getWorkspaceAnnotators(workspaceId: string): Promise<Annot
 export async function addCollaborator(workspaceId: string, email: unknown): Promise<void> {
   const userId = await findUserIdByEmail(parseEmail(email))
 
-  const { data: existing, error: existingError } = await supabaseAdmin
-    .from("workspace_access")
-    .select("id")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", userId)
-    .limit(1)
-
-  if (existingError) {
-    throw new HTTPException(500, { message: "Failed to add collaborator" })
-  }
-
-  if (existing.length > 0) {
-    throw new HTTPException(409, { message: "User already has access to this workspace" })
-  }
-
   const { error } = await supabaseAdmin
     .from("workspace_access")
     .insert({
@@ -95,6 +82,10 @@ export async function addCollaborator(workspaceId: string, email: unknown): Prom
       workspace_id: workspaceId,
       is_owner: false,
     })
+
+  if (error?.code === UNIQUE_VIOLATION) {
+    throw new HTTPException(409, { message: "User already has access to this workspace" })
+  }
 
   if (error) {
     throw new HTTPException(500, { message: "Failed to add collaborator" })

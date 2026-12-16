@@ -270,6 +270,7 @@ function ManageCollaboratorsModal({
   onCollaboratorsChange,
 }: ManageCollaboratorsModalProps) {
   const [collaboratorEmails, setCollaboratorEmails] = useState<string[]>([])
+  const [inviting, setInviting] = useState(false)
 
   const form = useForm({
     initialValues: {
@@ -277,16 +278,30 @@ function ManageCollaboratorsModal({
     },
   })
 
-  const handleAddCollaborator = async (email: string) => {
+  const refreshCollaborators = () => database
+    .getWorkspaceCollaboratorEmails(workspace.id)
+    .then(emails => {
+      setCollaboratorEmails(emails)
+      onCollaboratorsChange(emails.length)
+    })
+    .catch((e) => notify.error("Failed to get collaborators.", e))
+
+  const handleAddCollaborator = (email: string) => {
+    if (inviting) {
+      return
+    }
+
+    setInviting(true)
+
     database
       .addWorkspaceCollaborator(workspace.id, email)
       .then(() => {
-        const emails = [...collaboratorEmails, email]
-        setCollaboratorEmails(emails)
-        onCollaboratorsChange(emails.length)
+        form.reset()
         notify.success(`Added ${email} as a collaborator.`)
+        refreshCollaborators()
       })
-      .catch((e) => notify.error(`Failed to add  ${email} as a collaborator.`, e))
+      .catch((e) => notify.error(`Failed to add ${email} as a collaborator.`, e))
+      .finally(() => setInviting(false))
   }
 
   const handleRemoveCollaborator = async (email: string) => {
@@ -370,7 +385,7 @@ function ManageCollaboratorsModal({
                 {...form.getInputProps("email")}
               />
 
-              <Button type="submit">
+              <Button type="submit" loading={inviting}>
                 Invite
               </Button>
             </Group>
