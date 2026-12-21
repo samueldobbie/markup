@@ -88,7 +88,6 @@ function ResetPassword() {
               <TextInput
                 label="New password"
                 placeholder="Password"
-                description="Leave blank to keep current password."
                 type="password"
                 {...form.getInputProps("password")}
               />
@@ -98,7 +97,6 @@ function ResetPassword() {
               <TextInput
                 label="Confirm new password"
                 placeholder="Password"
-                description="Leave blank to keep current password."
                 type="password"
                 {...form.getInputProps("passwordConf")}
               />
