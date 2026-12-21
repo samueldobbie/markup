@@ -35,6 +35,12 @@ const METRIC_HELP = {
   kappa: "Cohen's kappa per word, which corrects for the agreement two annotators would reach by chance.",
 }
 
+// A gray alert's title and icon are too pale to read in the light theme, so they use the text colour.
+const ALERT_STYLES = {
+  title: { color: "var(--mantine-color-text)" },
+  icon: { color: "var(--mantine-color-text)" },
+}
+
 function formatScore(value: number | null): string {
   return value === null ? "–" : value.toFixed(2)
 }
@@ -217,7 +223,7 @@ function Agreement() {
 
         {restricted && (
           <Grid.Col span={12}>
-            <Alert icon={<IconEyeOff size={16} />} title="Blind annotation is on" color="gray">
+            <Alert icon={<IconEyeOff size={16} />} title="Blind annotation is on" color="gray" styles={ALERT_STYLES}>
               Annotators work independently in this workspace, so only the workspace owner can compare annotations.
             </Alert>
           </Grid.Col>
@@ -251,7 +257,7 @@ function Agreement() {
 
         {!restricted && pairScores.length === 0 && (
           <Grid.Col span={12}>
-            <Alert icon={<IconInfoCircle size={16} />} title="Nothing to compare yet" color="gray">
+            <Alert icon={<IconInfoCircle size={16} />} title="Nothing to compare yet" color="gray" styles={ALERT_STYLES}>
               Agreement is measured on documents that at least two people have annotated. Add a collaborator
               from your dashboard and have each of you annotate the same documents, then come back here.
             </Alert>

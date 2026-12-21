@@ -22,7 +22,7 @@
   font-size: 50px;
   line-height: 1;
   margin-bottom: calc(var(--mantine-spacing-xl) * 1.5);
-  color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
+  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-0));
 }
 
 .title {
