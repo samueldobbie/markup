@@ -6,10 +6,19 @@ import { supabaseAdmin } from "./supabase.js"
 
 const UNIQUE_VIOLATION = "23505"
 
-export async function getCollaboratorEmails(workspaceId: string): Promise<string[]> {
+export const COLLABORATOR_ROLES = ["editor", "annotator"] as const
+
+export type CollaboratorRole = typeof COLLABORATOR_ROLES[number]
+
+export interface Collaborator {
+  email: string
+  role: CollaboratorRole
+}
+
+export async function getCollaborators(workspaceId: string): Promise<Collaborator[]> {
   const { data: access, error: accessError } = await supabaseAdmin
     .from("workspace_access")
-    .select("user_id")
+    .select("user_id, role")
     .eq("workspace_id", workspaceId)
     .eq("is_owner", false)
     .eq("is_demo", false)
@@ -18,22 +27,24 @@ export async function getCollaboratorEmails(workspaceId: string): Promise<string
     throw new HTTPException(500, { message: "Failed to load collaborators" })
   }
 
-  const userIds = (access ?? []).map((row) => row.user_id)
+  const roles = new Map((access ?? []).map((row) => [row.user_id as string, row.role as CollaboratorRole]))
 
-  if (userIds.length === 0) {
+  if (roles.size === 0) {
     return []
   }
 
   const { data: users, error: usersError } = await supabaseAdmin
     .from("user")
-    .select("email")
-    .in("id", userIds)
+    .select("id, email")
+    .in("id", [...roles.keys()])
 
   if (usersError) {
     throw new HTTPException(500, { message: "Failed to load collaborators" })
   }
 
-  return (users ?? []).map((user) => user.email).sort()
+  return (users ?? [])
+    .map((user) => ({ email: user.email as string, role: roles.get(user.id) ?? "editor" }))
+    .sort((a, b) => a.email.localeCompare(b.email))
 }
 
 export interface Annotator {
@@ -72,7 +83,8 @@ export async function getWorkspaceAnnotators(workspaceId: string): Promise<Annot
     .sort((a, b) => a.email.localeCompare(b.email))
 }
 
-export async function addCollaborator(workspaceId: string, email: unknown): Promise<void> {
+export async function addCollaborator(workspaceId: string, email: unknown, role: unknown): Promise<void> {
+  const collaboratorRole = role === undefined ? "editor" : parseRole(role)
   const userId = await findUserIdByEmail(parseEmail(email))
 
   const { error } = await supabaseAdmin
@@ -81,6 +93,7 @@ export async function addCollaborator(workspaceId: string, email: unknown): Prom
       user_id: userId,
       workspace_id: workspaceId,
       is_owner: false,
+      role: collaboratorRole,
     })
 
   if (error?.code === UNIQUE_VIOLATION) {
@@ -114,6 +127,36 @@ export async function removeCollaborator(workspaceId: string, email: unknown): P
   }
 
   await syncCollaboratorCount(workspaceId)
+}
+
+export async function setCollaboratorRole(workspaceId: string, email: unknown, role: unknown): Promise<void> {
+  const collaboratorRole = parseRole(role)
+  const userId = await findUserIdByEmail(parseEmail(email))
+
+  const { data: updated, error } = await supabaseAdmin
+    .from("workspace_access")
+    .update({ role: collaboratorRole })
+    .eq("workspace_id", workspaceId)
+    .eq("user_id", userId)
+    .eq("is_owner", false)
+    .eq("is_demo", false)
+    .select("id")
+
+  if (error) {
+    throw new HTTPException(500, { message: "Failed to update collaborator" })
+  }
+
+  if (updated.length === 0) {
+    throw new HTTPException(404, { message: "User is not a collaborator on this workspace" })
+  }
+}
+
+function parseRole(value: unknown): CollaboratorRole {
+  if (!COLLABORATOR_ROLES.includes(value as CollaboratorRole)) {
+    throw new HTTPException(400, { message: `role must be one of: ${COLLABORATOR_ROLES.join(", ")}` })
+  }
+
+  return value as CollaboratorRole
 }
 
 function parseEmail(value: unknown): string {
@@ -170,7 +213,7 @@ collaboratorRoutes.get("/workspaces/:workspaceId/collaborators", async (c) => {
   const workspaceId = c.req.param("workspaceId")
   await requireWorkspaceOwner(c.get("userId"), workspaceId, "Only the workspace owner can manage collaborators")
 
-  return c.json(await getCollaboratorEmails(workspaceId))
+  return c.json(await getCollaborators(workspaceId))
 })
 
 collaboratorRoutes.get("/workspaces/:workspaceId/annotators", async (c) => {
@@ -184,8 +227,18 @@ collaboratorRoutes.post("/workspaces/:workspaceId/collaborators", async (c) => {
   const workspaceId = c.req.param("workspaceId")
   await requireWorkspaceOwner(c.get("userId"), workspaceId, "Only the workspace owner can manage collaborators")
 
-  const body = await readJsonBody<{ email: unknown }>(c)
-  await addCollaborator(workspaceId, body.email)
+  const body = await readJsonBody<{ email: unknown, role: unknown }>(c)
+  await addCollaborator(workspaceId, body.email, body.role)
+
+  return c.json({ ok: true })
+})
+
+collaboratorRoutes.put("/workspaces/:workspaceId/collaborators/:email", async (c) => {
+  const workspaceId = c.req.param("workspaceId")
+  await requireWorkspaceOwner(c.get("userId"), workspaceId, "Only the workspace owner can manage collaborators")
+
+  const body = await readJsonBody<{ role: unknown }>(c)
+  await setCollaboratorRole(workspaceId, c.req.param("email"), body.role)
 
   return c.json({ ok: true })
 })

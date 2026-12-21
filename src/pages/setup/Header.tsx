@@ -13,7 +13,7 @@ interface HeaderProps extends SectionProps {
   onWorkspaceChange: (workspace: Workspace) => void
 }
 
-function Header({ workspace, workspaceStatus, onWorkspaceChange }: HeaderProps) {
+function Header({ workspace, workspaceStatus, canEdit, onWorkspaceChange }: HeaderProps) {
   const { id } = useParams()
 
   const [openedConfigureAiModal, setOpenedConfigureAiModal] = useState(false)
@@ -60,6 +60,7 @@ function Header({ workspace, workspaceStatus, onWorkspaceChange }: HeaderProps) 
             value={workspace.name}
             placeholder="Add a title..."
             editLabel="Edit name"
+            readOnly={!canEdit}
             required
             fz={25}
             fw={700}
@@ -68,8 +69,9 @@ function Header({ workspace, workspaceStatus, onWorkspaceChange }: HeaderProps) 
 
           <InlineEditableText
             value={workspace.description || ""}
-            placeholder="Add a description..."
+            placeholder={canEdit ? "Add a description..." : "No description"}
             editLabel="Edit description"
+            readOnly={!canEdit}
             fz={14}
             c="dimmed"
             onSave={(description) => saveMetadata(workspaceRef.current.name, description)}
@@ -92,16 +94,20 @@ function Header({ workspace, workspaceStatus, onWorkspaceChange }: HeaderProps) 
             Agreement
           </Button>
 
-          <Button
-            variant="subtle"
-            leftSection={<IconSparkles size={16} />}
-            onClick={() => setOpenedConfigureAiModal(true)}
-          >
-            Configure AI
-          </Button>
+          {canEdit && (
+            <Button
+              variant="subtle"
+              leftSection={<IconSparkles size={16} />}
+              onClick={() => setOpenedConfigureAiModal(true)}
+            >
+              Configure AI
+            </Button>
+          )}
 
           <Tooltip
-            label={`Add ${missingRequirements.join(" and ")} to start annotating`}
+            label={canEdit
+              ? `Add ${missingRequirements.join(" and ")} to start annotating`
+              : `This workspace needs ${missingRequirements.join(" and ")} before you can annotate`}
             disabled={canAnnotate}
             events={{ hover: true, focus: true, touch: true }}
           >
@@ -136,6 +142,7 @@ function InlineEditableText({
   value,
   placeholder,
   editLabel,
+  readOnly,
   required,
   fz,
   fw,
@@ -145,6 +152,7 @@ function InlineEditableText({
   value: string
   placeholder?: string
   editLabel: string
+  readOnly?: boolean
   required?: boolean
   fz: number
   fw?: number
@@ -193,6 +201,14 @@ function InlineEditableText({
     } finally {
       setSaving(false)
     }
+  }
+
+  if (readOnly) {
+    return (
+      <Text fz={fz} fw={fw} c={value ? c : "dimmed"} lineClamp={2}>
+        {value || placeholder}
+      </Text>
+    )
   }
 
   if (editing) {

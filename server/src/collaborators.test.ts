@@ -11,6 +11,7 @@ interface AccessRow {
   workspace_id: string
   is_owner: boolean
   is_demo: boolean
+  role: string
 }
 
 let users: Array<{ id: string, email: string }>
@@ -53,8 +54,14 @@ function query(table: string) {
         return { error: { code: "23505", message: "duplicate key value" } }
       }
 
-      access.push({ id: `a${access.length + 1}`, is_demo: false, ...values } as AccessRow)
+      access.push({ id: `a${access.length + 1}`, is_demo: false, role: "editor", ...values } as AccessRow)
       return { error: null }
+    }
+
+    if (operation === "update") {
+      const updated = matches(access)
+      updated.forEach((row) => Object.assign(row, values))
+      return { data: updated.map((row) => ({ id: row.id })), error: null }
     }
 
     if (operation === "delete") {
@@ -99,12 +106,24 @@ function query(table: string) {
   return builder
 }
 
-function addCollaborator(email: string) {
+function addCollaborator(email: string, role?: unknown) {
   return collaboratorRoutes.request("/workspaces/w1/collaborators", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ email, role }),
   })
+}
+
+function setCollaboratorRole(email: string, role: unknown) {
+  return collaboratorRoutes.request(`/workspaces/w1/collaborators/${encodeURIComponent(email)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  })
+}
+
+function roleOf(userId: string) {
+  return access.find((row) => row.user_id === userId)?.role
 }
 
 function removeCollaborator(email: string) {
@@ -120,7 +139,7 @@ beforeEach(() => {
     { id: "owner", email: "owner@example.com" },
     { id: "u1", email: "ann@example.com" },
   ]
-  access = [{ id: "a0", user_id: "owner", workspace_id: "w1", is_owner: true, is_demo: false }]
+  access = [{ id: "a0", user_id: "owner", workspace_id: "w1", is_owner: true, is_demo: false, role: "editor" }]
   collaboratorCounts = { w1: 0 }
   failInsert = false
 
@@ -134,6 +153,26 @@ describe("POST /workspaces/:workspaceId/collaborators", () => {
     expect(response.status).toBe(200)
     expect(access.filter((row) => row.user_id === "u1")).toHaveLength(1)
     expect(collaboratorCounts.w1).toBe(1)
+  })
+
+  it("adds the collaborator as an editor unless a role is given", async () => {
+    await addCollaborator("ann@example.com")
+
+    expect(roleOf("u1")).toBe("editor")
+  })
+
+  it("adds the collaborator with the given role", async () => {
+    const response = await addCollaborator("ann@example.com", "annotator")
+
+    expect(response.status).toBe(200)
+    expect(roleOf("u1")).toBe("annotator")
+  })
+
+  it("returns 400 for an unknown role", async () => {
+    const response = await addCollaborator("ann@example.com", "owner")
+
+    expect(response.status).toBe(400)
+    expect(access).toHaveLength(1)
   })
 
   it("returns 409 for someone who already has access", async () => {
@@ -171,6 +210,56 @@ describe("POST /workspaces/:workspaceId/collaborators", () => {
 
     expect(response.status).toBe(500)
     expect(await response.text()).toBe("Failed to add collaborator")
+  })
+})
+
+describe("GET /workspaces/:workspaceId/collaborators", () => {
+  it("lists each collaborator with their role, leaving out the owner", async () => {
+    users.push({ id: "u2", email: "bob@example.com" })
+    await addCollaborator("bob@example.com", "annotator")
+    await addCollaborator("ann@example.com")
+
+    const response = await collaboratorRoutes.request("/workspaces/w1/collaborators")
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual([
+      { email: "ann@example.com", role: "editor" },
+      { email: "bob@example.com", role: "annotator" },
+    ])
+  })
+})
+
+describe("PUT /workspaces/:workspaceId/collaborators/:email", () => {
+  it("changes the collaborator's role", async () => {
+    await addCollaborator("ann@example.com")
+
+    const response = await setCollaboratorRole("ann@example.com", "annotator")
+
+    expect(response.status).toBe(200)
+    expect(roleOf("u1")).toBe("annotator")
+    expect(collaboratorCounts.w1).toBe(1)
+  })
+
+  it("returns 400 for an unknown role", async () => {
+    await addCollaborator("ann@example.com")
+
+    const response = await setCollaboratorRole("ann@example.com", "owner")
+
+    expect(response.status).toBe(400)
+    expect(roleOf("u1")).toBe("editor")
+  })
+
+  it("returns 404 for someone who is not a collaborator", async () => {
+    const response = await setCollaboratorRole("ann@example.com", "annotator")
+
+    expect(response.status).toBe(404)
+  })
+
+  it("never changes the owner", async () => {
+    const response = await setCollaboratorRole("owner@example.com", "annotator")
+
+    expect(response.status).toBe(404)
+    expect(roleOf("owner")).toBe("editor")
   })
 })
 

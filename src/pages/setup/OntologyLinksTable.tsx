@@ -8,7 +8,7 @@ import notify from "utils/Notifications"
 import { Path } from "utils/Path"
 import { SectionProps } from "./Setup"
 
-function OntologyLinksTable({ workspace }: SectionProps) {
+function OntologyLinksTable({ workspace, canEdit }: SectionProps) {
   const [links, setLinks] = useState<WorkspaceOntology[]>([])
   const [userOntologies, setUserOntologies] = useState<Ontology[]>([])
   const [selectedOntologyId, setSelectedOntologyId] = useState<string | null>(null)
@@ -23,11 +23,13 @@ function OntologyLinksTable({ workspace }: SectionProps) {
   useEffect(refresh, [workspace.id])
 
   useEffect(() => {
+    if (!canEdit) return
+
     database
       .getUserOntologies()
       .then(setUserOntologies)
       .catch((e) => notify.error("Failed to load your ontologies.", e))
-  }, [])
+  }, [canEdit])
 
   const linkedIds = new Set(links.map((link) => link.ontology.id))
   const options = userOntologies
@@ -58,7 +60,9 @@ function OntologyLinksTable({ workspace }: SectionProps) {
       <DataTable
         withTableBorder={false}
         emptyState={
-          userOntologies.length === 0
+          !canEdit
+            ? "No ontologies have been linked"
+            : userOntologies.length === 0
             ? <Text size="sm" c="dimmed">Add an ontology from the <Link to={Path.Dashboard}>dashboard</Link> first</Text>
             : "Link an ontology for concept mapping"
         }
@@ -89,6 +93,7 @@ function OntologyLinksTable({ workspace }: SectionProps) {
           },
           {
             accessor: "actions",
+            hidden: !canEdit,
             title: (
               <Group gap={8} justify="flex-end" wrap="nowrap">
                 <Select

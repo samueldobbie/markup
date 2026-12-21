@@ -1027,6 +1027,11 @@ export interface definitions {
      * @default false
      */
     is_demo: boolean;
+    /**
+     * Format: text
+     * @default editor
+     */
+    role: "editor" | "annotator";
   };
   ontology_concept: {
     /**

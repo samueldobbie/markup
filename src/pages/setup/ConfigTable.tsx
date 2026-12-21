@@ -30,7 +30,7 @@ export interface IConfigAttribute {
   allowCustomValues: boolean
 }
 
-function ConfigTable({ workspace, workspaceStatus, setWorkspaceStatus }: SectionProps) {
+function ConfigTable({ workspace, workspaceStatus, setWorkspaceStatus, canEdit }: SectionProps) {
   const [file, setFile] = useState<File | null>(null)
   const [configRecord, setConfigRecord] = useState<WorkspaceConfig | null>(null)
   const [openedModal, setOpenedModal] = useState(false)
@@ -120,7 +120,7 @@ function ConfigTable({ workspace, workspaceStatus, setWorkspaceStatus }: Section
       <Card shadow="xs" radius={5}>
         <DataTable
           withTableBorder={false}
-          emptyState="Upload or create a config"
+          emptyState={canEdit ? "Upload or create a config" : "No config has been added yet"}
           borderRadius={5}
           style={{ minHeight: "225px" }}
           records={configRecord ? [configRecord] : []}
@@ -181,6 +181,7 @@ function ConfigTable({ workspace, workspaceStatus, setWorkspaceStatus }: Section
             },
             {
               accessor: "actions",
+              hidden: !canEdit,
               title: (
                 <Group justify="flex-end" wrap="nowrap">
                   <Button variant="subtle" onClick={() => setOpenedModal(true)}>
@@ -228,13 +229,15 @@ function ConfigTable({ workspace, workspaceStatus, setWorkspaceStatus }: Section
         />
       </Card>
 
-      <ConfigCreatorModal
-        configId={configId}
-        configRecord={configRecord}
-        workspace={workspace}
-        openedModal={openedModal}
-        setOpenedModal={setOpenedModal}
-      />
+      {canEdit && (
+        <ConfigCreatorModal
+          configId={configId}
+          configRecord={configRecord}
+          workspace={workspace}
+          openedModal={openedModal}
+          setOpenedModal={setOpenedModal}
+        />
+      )}
     </>
   )
 }

@@ -13,6 +13,12 @@ export type WorkspaceAnnotation = definitions["workspace_annotation"]
 export type RawAnnotation = Omit<definitions["workspace_annotation"], "id" | "created_at" | "document_id" | "workspace_id" | "user_id">
 export type Ontology = definitions["ontology"]
 export type OntologyAccess = definitions["ontology_access"]
+export type CollaboratorRole = WorkspaceAccess["role"]
+export type WorkspaceRole = "owner" | CollaboratorRole
+
+function toWorkspaceRole(access: Pick<WorkspaceAccess, "is_owner" | "role">): WorkspaceRole {
+  return access.is_owner ? "owner" : access.role
+}
 
 async function addWorkspace(name: string, description: string): Promise<string> {
   const user = await supabase.auth.getUser()
@@ -71,38 +77,46 @@ async function setWorkspaceBlindAnnotation(workspaceId: string, blindAnnotation:
   }
 }
 
-async function isWorkspaceOwner(workspaceId: string): Promise<boolean> {
+async function getWorkspaceRole(workspaceId: string): Promise<WorkspaceRole | null> {
   const user = await supabase.auth.getUser()
   const userId = user.data.user?.id
 
   if (!userId) {
-    return false
+    return null
   }
 
   const { data, error } = await supabase
     .from("workspace_access")
-    .select("id")
+    .select("is_owner, role")
     .eq("workspace_id", workspaceId)
     .eq("user_id", userId)
-    .eq("is_owner", true)
     .limit(1)
 
   if (error) {
     throw new Error(error.message)
   }
 
-  return data.length > 0
+  return data.length > 0 ? toWorkspaceRole(data[0]) : null
 }
 
-async function getWorkspaces(): Promise<Record<string, Workspace[]>> {
+async function isWorkspaceOwner(workspaceId: string): Promise<boolean> {
+  return await getWorkspaceRole(workspaceId) === "owner"
+}
+
+export interface UserWorkspaces {
+  owner: Workspace[]
+  collaborator: Workspace[]
+  roles: Record<string, WorkspaceRole>
+}
+
+async function getWorkspaces(): Promise<UserWorkspaces> {
   const user = await supabase.auth.getUser()
   const userId = user.data.user?.id ?? ""
-  const workspaceIds: string[] = []
-  const result = {
-    owner: [] as Workspace[],
-    collaborator: [] as Workspace[],
+  const result: UserWorkspaces = {
+    owner: [],
+    collaborator: [],
+    roles: {},
   }
-
 
   const { data: workspaceAccessData, error: workspaceAccessError } = await supabase
     .from("workspace_access")
@@ -114,27 +128,30 @@ async function getWorkspaces(): Promise<Record<string, Workspace[]>> {
     throw new Error(workspaceAccessError.message)
   }
 
-  workspaceAccessData?.forEach((access) => {
-    workspaceIds.push(access.workspace_id)
-  })
+  const accessByWorkspace = new Map<string, WorkspaceAccess>(
+    (workspaceAccessData ?? []).map((access: WorkspaceAccess) => [access.workspace_id, access]),
+  )
 
   const { data: workspaceData, error: workspaceError } = await supabase
     .from("workspace")
     .select()
-    .in("id", workspaceIds)
+    .in("id", [...accessByWorkspace.keys()])
 
   if (workspaceError) {
     throw new Error(workspaceError.message)
   }
 
-  workspaceData?.forEach((workspace) => {
-    const access = workspaceAccessData?.find((access) => access.workspace_id === workspace.id)
+  workspaceData?.forEach((workspace: Workspace) => {
+    const access = accessByWorkspace.get(workspace.id)
 
-    if (access.is_owner) {
-      result.owner.push(workspace)
-    } else {
-      result.collaborator.push(workspace)
+    if (!access) {
+      return
     }
+
+    const role = toWorkspaceRole(access)
+
+    result.roles[workspace.id] = role
+    result[role === "owner" ? "owner" : "collaborator"].push(workspace)
   })
 
   return result
@@ -631,15 +648,30 @@ async function deleteWorkspaceAnnotation(annotationId: string): Promise<boolean>
   return false
 }
 
-async function addWorkspaceCollaborator(workspaceId: string, email: string): Promise<void> {
+export interface WorkspaceCollaborator {
+  email: string
+  role: CollaboratorRole
+}
+
+async function addWorkspaceCollaborator(workspaceId: string, email: string, role: CollaboratorRole): Promise<void> {
   await apiFetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/collaborators`, {
     method: "POST",
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ email, role }),
   })
 }
 
-async function getWorkspaceCollaboratorEmails(workspaceId: string): Promise<string[]> {
+async function getWorkspaceCollaborators(workspaceId: string): Promise<WorkspaceCollaborator[]> {
   return apiFetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/collaborators`)
+}
+
+async function setWorkspaceCollaboratorRole(workspaceId: string, email: string, role: CollaboratorRole): Promise<void> {
+  await apiFetch(
+    `/api/workspaces/${encodeURIComponent(workspaceId)}/collaborators/${encodeURIComponent(email)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ role }),
+    },
+  )
 }
 
 export interface WorkspaceAnnotator {
@@ -882,6 +914,7 @@ export const database = {
   addWorkspace,
   updateWorkspace,
   setWorkspaceBlindAnnotation,
+  getWorkspaceRole,
   isWorkspaceOwner,
   getWorkspaces,
   getWorkspace,
@@ -915,7 +948,8 @@ export const database = {
   deleteWorkspaceAnnotation,
 
   addWorkspaceCollaborator,
-  getWorkspaceCollaboratorEmails,
+  getWorkspaceCollaborators,
+  setWorkspaceCollaboratorRole,
   removeWorkspaceCollaborator,
 
   addOntology,

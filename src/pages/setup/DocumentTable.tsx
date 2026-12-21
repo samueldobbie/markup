@@ -11,7 +11,7 @@ import { SectionProps } from "./Setup"
 
 const PAGE_SIZE = 10
 
-function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus }: SectionProps) {
+function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus, canEdit }: SectionProps) {
   const [documents, setDocuments] = useState<WorkspaceDocumentWithAnnotationCount[]>([])
   const [documentCount, setDocumentCount] = useState(0)
   const [page, setPage] = useState(1)
@@ -119,7 +119,7 @@ function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus }: Secti
     <Card shadow="xs" radius={5}>
       <DataTable
         withTableBorder={false}
-        emptyState="Upload documents to annotate"
+        emptyState={canEdit ? "Upload documents to annotate" : "No documents have been added yet"}
         borderRadius={5}
         style={{ minHeight: "500px" }}
         records={documents}
@@ -180,13 +180,15 @@ function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus }: Secti
                   )}
                 </FileButton>
 
-                <FileButton onChange={uploadDocumentFiles} accept=".txt" multiple key={crypto.randomUUID()}>
-                  {(props) => (
-                    <Button {...props}>
-                      Upload documents
-                    </Button>
-                  )}
-                </FileButton>
+                {canEdit && (
+                  <FileButton onChange={uploadDocumentFiles} accept=".txt" multiple key={crypto.randomUUID()}>
+                    {(props) => (
+                      <Button {...props}>
+                        Upload documents
+                      </Button>
+                    )}
+                  </FileButton>
+                )}
               </Group>
             ),
             textAlign: "right",
@@ -216,33 +218,35 @@ function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus }: Secti
                   )}
                 </FileButton>
 
-                <Tooltip label="Delete document">
-                  <ActionIcon
-                    color="brand"
-                    variant="subtle"
-                    onClick={(event: any) => {
-                      event.stopPropagation()
+                {canEdit && (
+                  <Tooltip label="Delete document">
+                    <ActionIcon
+                      color="brand"
+                      variant="subtle"
+                      onClick={(event: any) => {
+                        event.stopPropagation()
 
-                      confirmDelete({
-                        title: <>Are you sure you want to delete '{document.name}'?</>,
-                        message: document.annotation_count > 0
-                          ? `This document and its ${document.annotation_count} ${document.annotation_count === 1 ? "annotation" : "annotations"} will be irreversibly deleted for all collaborators.`
-                          : "This document will be irreversibly deleted for all collaborators.",
-                        onConfirm: () => {
-                          database
-                            .deleteWorkspaceDocument(document.id)
-                            .then(refresh)
-                            .catch((e) => notify.error("Failed to delete document.", e))
-                        },
-                      })
-                    }}
-                  >
-                    <IconTrashX
-                      size={16}
-                      color="rgb(217 138 138)"
-                    />
-                  </ActionIcon>
-                </Tooltip>
+                        confirmDelete({
+                          title: <>Are you sure you want to delete '{document.name}'?</>,
+                          message: document.annotation_count > 0
+                            ? `This document and its ${document.annotation_count} ${document.annotation_count === 1 ? "annotation" : "annotations"} will be irreversibly deleted for all collaborators.`
+                            : "This document will be irreversibly deleted for all collaborators.",
+                          onConfirm: () => {
+                            database
+                              .deleteWorkspaceDocument(document.id)
+                              .then(refresh)
+                              .catch((e) => notify.error("Failed to delete document.", e))
+                          },
+                        })
+                      }}
+                    >
+                      <IconTrashX
+                        size={16}
+                        color="rgb(217 138 138)"
+                      />
+                    </ActionIcon>
+                  </Tooltip>
+                )}
               </Group>
             ),
           },

@@ -823,7 +823,25 @@ function Collaborate() {
           <li>Visit your dashboard</li>
           <li>Click on the collaborator icon (<IconUsers size={16} color="#acf2fa" />) next to the desired workspace</li>
           <li>Enter the email address of each collaborator</li>
+          <li>Choose their role and click Invite</li>
         </ol>
+      </Text>
+
+      <Text>
+        Each collaborator has one of two roles:
+
+        <ul>
+          <li>
+            <b>Editor</b> - full edit access. Editors can annotate and change the workspace's
+            name, documents, config, guidelines and linked ontologies.
+          </li>
+          <li>
+            <b>Annotator</b> - can annotate documents and see the workspace setup, but cannot change it.
+          </li>
+        </ul>
+
+        You can change a collaborator's role, or remove them, from the same collaborator
+        icon at any time.
       </Text>
     </Text>
   )

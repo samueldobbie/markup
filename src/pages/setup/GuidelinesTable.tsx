@@ -13,7 +13,7 @@ export interface WorkspaceGuideline {
   content: string
 }
 
-function GuidelinesTable({ workspace }: SectionProps) {
+function GuidelinesTable({ workspace, canEdit }: SectionProps) {
   const [file, setFile] = useState<File | null>(null)
   const [guidelines, setGuidelines] = useState<WorkspaceGuideline[]>([])
 
@@ -44,7 +44,7 @@ function GuidelinesTable({ workspace }: SectionProps) {
     <Card shadow="xs" radius={5}>
       <DataTable
         withTableBorder={false}
-        emptyState="Upload annotation guidelines"
+        emptyState={canEdit ? "Upload annotation guidelines" : "No guidelines have been added"}
         borderRadius={5}
         style={{ minHeight: "225px" }}
         records={guidelines}
@@ -79,6 +79,7 @@ function GuidelinesTable({ workspace }: SectionProps) {
           },
           {
             accessor: "actions",
+            hidden: !canEdit,
             title: (
               <Group justify="flex-end" wrap="nowrap">
                 <FileButton onChange={setFile} accept=".txt" key={crypto.randomUUID()}>

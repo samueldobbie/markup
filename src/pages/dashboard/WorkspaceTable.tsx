@@ -1,10 +1,10 @@
 import { useDashboardStore } from "storage/state/Dashboard"
-import { Group, Button, ActionIcon, Text, Grid, Modal, TextInput, Card, Tooltip, Avatar } from "@mantine/core"
+import { Group, Button, ActionIcon, Text, Grid, Modal, TextInput, Card, Tooltip, Avatar, Select } from "@mantine/core"
 import { useForm } from "@mantine/form"
 import { IconPlayerPlay, IconTrashX, IconUsers } from "@tabler/icons-react"
 import { DataTable } from "mantine-datatable"
 import { useEffect, useState } from "react"
-import { database, Workspace } from "storage/database/Database"
+import { CollaboratorRole, database, Workspace, WorkspaceCollaborator, WorkspaceRole } from "storage/database/Database"
 import { moveToPage } from "utils/Location"
 import { ModalProps } from "./Interfaces"
 import { toSetupUrl } from "utils/Path"
@@ -12,9 +12,21 @@ import { openConfirmModal } from "@mantine/modals"
 import notify from "utils/Notifications"
 import { confirmDelete } from "utils/ConfirmDelete"
 
+const ROLE_OPTIONS: Array<{ value: CollaboratorRole, label: string }> = [
+  { value: "editor", label: "Editor" },
+  { value: "annotator", label: "Annotator" },
+]
+
+const SHARED_AS: Record<WorkspaceRole, string> = {
+  owner: "Owned by you",
+  editor: "Shared with you as an editor",
+  annotator: "Shared with you as an annotator",
+}
+
 function WorkspaceTable() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [ownedWorkspaceIds, setOwnedWorkspaceIds] = useState<string[]>([])
+  const [roles, setRoles] = useState<Record<string, WorkspaceRole>>({})
   const [workspace, setWorkspace] = useState<Workspace>()
 
   const [openedCreateWorkspaceModal, setOpenedCreateWorkspaceModal] = useState(false)
@@ -51,12 +63,13 @@ function WorkspaceTable() {
     database
       .getWorkspaces()
       .then((result) => {
-        const ownedWorkspaces = result["owner"]
-        const collaboratorWorkspaces = result["collaborator"]
+        const ownedWorkspaces = result.owner
+        const collaboratorWorkspaces = result.collaborator
         const workspaces = ownedWorkspaces.concat(collaboratorWorkspaces)
 
         setWorkspaces(workspaces)
         setOwnedWorkspaceIds(ownedWorkspaces.map(i => i.id))
+        setRoles(result.roles)
       })
       .catch((e) => notify.error("Failed to load workspaces.", e))
   }, [])
@@ -96,7 +109,7 @@ function WorkspaceTable() {
 
                   {!ownedWorkspaceIds.includes(workspace.id) && (
                     <>
-                      {workspace.description || "No description"} - Shared with you
+                      {workspace.description || "No description"} - {SHARED_AS[roles[workspace.id] ?? "editor"]}
                     </>
                   )}
                 </Text>
@@ -250,12 +263,6 @@ function CreateWorkspaceModal({ openedModal, setOpenedModal }: ModalProps) {
   )
 }
 
-export interface WorkspaceCollaborator {
-  access_id: string
-  user_id: string
-  email: string
-}
-
 interface ManageCollaboratorsModalProps {
   workspace: Workspace
   openedModal: boolean
@@ -269,24 +276,26 @@ function ManageCollaboratorsModal({
   setOpenedModal,
   onCollaboratorsChange,
 }: ManageCollaboratorsModalProps) {
-  const [collaboratorEmails, setCollaboratorEmails] = useState<string[]>([])
+  const [collaborators, setCollaborators] = useState<WorkspaceCollaborator[]>([])
   const [inviting, setInviting] = useState(false)
+  const [updatingEmail, setUpdatingEmail] = useState<string | null>(null)
 
   const form = useForm({
     initialValues: {
       email: "",
+      role: "editor" as CollaboratorRole,
     },
   })
 
   const refreshCollaborators = () => database
-    .getWorkspaceCollaboratorEmails(workspace.id)
-    .then(emails => {
-      setCollaboratorEmails(emails)
-      onCollaboratorsChange(emails.length)
+    .getWorkspaceCollaborators(workspace.id)
+    .then(collaborators => {
+      setCollaborators(collaborators)
+      onCollaboratorsChange(collaborators.length)
     })
     .catch((e) => notify.error("Failed to get collaborators.", e))
 
-  const handleAddCollaborator = (email: string) => {
+  const handleAddCollaborator = (email: string, role: CollaboratorRole) => {
     if (inviting) {
       return
     }
@@ -294,23 +303,36 @@ function ManageCollaboratorsModal({
     setInviting(true)
 
     database
-      .addWorkspaceCollaborator(workspace.id, email)
+      .addWorkspaceCollaborator(workspace.id, email, role)
       .then(() => {
-        form.reset()
-        notify.success(`Added ${email} as a collaborator.`)
+        form.setFieldValue("email", "")
+        notify.success(`Added ${email} as ${role === "annotator" ? "an annotator" : "an editor"}.`)
         refreshCollaborators()
       })
       .catch((e) => notify.error(`Failed to add ${email} as a collaborator.`, e))
       .finally(() => setInviting(false))
   }
 
+  const handleChangeRole = (email: string, role: CollaboratorRole) => {
+    setUpdatingEmail(email)
+
+    database
+      .setWorkspaceCollaboratorRole(workspace.id, email, role)
+      .then(() => {
+        setCollaborators((current) => current.map((c) => (c.email === email ? { ...c, role } : c)))
+        notify.success(`${email} is now ${role === "annotator" ? "an annotator" : "an editor"}.`)
+      })
+      .catch((e) => notify.error(`Failed to change the role of ${email}.`, e))
+      .finally(() => setUpdatingEmail(null))
+  }
+
   const handleRemoveCollaborator = async (email: string) => {
     database
       .removeWorkspaceCollaborator(workspace.id, email)
       .then(() => {
-        const emails = collaboratorEmails.filter(c => c !== email)
-        setCollaboratorEmails(emails)
-        onCollaboratorsChange(emails.length)
+        const remaining = collaborators.filter(c => c.email !== email)
+        setCollaborators(remaining)
+        onCollaboratorsChange(remaining.length)
         notify.success(`Removed ${email} as a collaborator.`)
       })
       .catch((e) => notify.error(`Failed to remove ${email} as a collaborator.`, e))
@@ -319,8 +341,8 @@ function ManageCollaboratorsModal({
   useEffect(() => {
     const f = async () => {
       database
-        .getWorkspaceCollaboratorEmails(workspace.id)
-        .then(emails => setCollaboratorEmails(emails))
+        .getWorkspaceCollaborators(workspace.id)
+        .then(setCollaborators)
         .catch((e) => notify.error("Failed to get collaborators.", e))
     }
 
@@ -332,37 +354,56 @@ function ManageCollaboratorsModal({
       opened={openedModal}
       onClose={() => setOpenedModal(false)}
       title="Manage collaborators"
+      size="lg"
       centered
     >
-      <form onSubmit={form.onSubmit((values) => handleAddCollaborator(values.email))}>
+      <form onSubmit={form.onSubmit((values) => handleAddCollaborator(values.email, values.role))}>
         <Grid>
-          {collaboratorEmails.map((collaboratorEmail, index) => {
+          {collaborators.map((collaborator) => {
             return (
-              <Grid.Col span={12}>
+              <Grid.Col span={12} key={collaborator.email}>
                 <Group justify="space-between" wrap="nowrap">
-                  <Group justify="flex-start" wrap="nowrap">
-                    <Avatar key={index} radius="xl" color="brand">
-                      {collaboratorEmail.slice(0, 2)}
+                  <Group justify="flex-start" wrap="nowrap" style={{ minWidth: 0 }}>
+                    <Avatar radius="xl" color="brand">
+                      {collaborator.email.slice(0, 2)}
                     </Avatar>
 
-                    <Text>
-                      {collaboratorEmail}
+                    <Text truncate>
+                      {collaborator.email}
                     </Text>
                   </Group>
 
-                  <Group justify="flex-end" wrap="nowrap">
-                    <ActionIcon
-                      variant="subtle"
-                      c="red"
-                      onClick={() => confirmDelete({
-                        title: <>Are you sure you want to remove {collaboratorEmail}?</>,
-                        message: "They will lose access to this workspace. Their existing annotations are kept.",
-                        confirmLabel: "Remove",
-                        onConfirm: () => handleRemoveCollaborator(collaboratorEmail),
-                      })}
-                    >
-                      <IconTrashX size={16} />
-                    </ActionIcon>
+                  <Group justify="flex-end" wrap="nowrap" gap="xs">
+                    <Select
+                      aria-label={`Role for ${collaborator.email}`}
+                      data={ROLE_OPTIONS}
+                      value={collaborator.role}
+                      allowDeselect={false}
+                      disabled={updatingEmail === collaborator.email}
+                      w={130}
+                      size="xs"
+                      onChange={(role) => {
+                        if (role && role !== collaborator.role) {
+                          handleChangeRole(collaborator.email, role as CollaboratorRole)
+                        }
+                      }}
+                    />
+
+                    <Tooltip label="Remove collaborator">
+                      <ActionIcon
+                        variant="subtle"
+                        c="red"
+                        aria-label={`Remove ${collaborator.email}`}
+                        onClick={() => confirmDelete({
+                          title: <>Are you sure you want to remove {collaborator.email}?</>,
+                          message: "They will lose access to this workspace. Their existing annotations are kept.",
+                          confirmLabel: "Remove",
+                          onConfirm: () => handleRemoveCollaborator(collaborator.email),
+                        })}
+                      >
+                        <IconTrashX size={16} />
+                      </ActionIcon>
+                    </Tooltip>
                   </Group>
                 </Group>
               </Grid.Col>
@@ -370,25 +411,35 @@ function ManageCollaboratorsModal({
           })}
 
           <Grid.Col span={12}>
-            <Group>
+            <Group align="flex-end" wrap="nowrap">
               <TextInput
+                style={{ flex: 1 }}
+                required
+                type="email"
                 label="Add collaborator"
                 placeholder="Enter their email"
-                description={
-                  <>
-                    Collaborators will have full edit access to the
-                    workspace <b>{workspace.name}</b>. You can revoke
-                    their access at any time. The provided email
-                    must be associated with a registered Markup user account.
-                  </>
-                }
                 {...form.getInputProps("email")}
+              />
+
+              <Select
+                aria-label="Role"
+                data={ROLE_OPTIONS}
+                allowDeselect={false}
+                w={130}
+                {...form.getInputProps("role")}
               />
 
               <Button type="submit" loading={inviting}>
                 Invite
               </Button>
             </Group>
+
+            <Text size="xs" c="dimmed" mt="xs">
+              <b>Editors</b> have full edit access to the workspace <b>{workspace.name}</b>: they
+              can annotate and change its documents, config, guidelines and ontologies. <b>Annotators</b> can
+              only annotate. You can change a role or revoke access at any time. The provided email
+              must be associated with a registered Markup user account.
+            </Text>
           </Grid.Col>
         </Grid>
       </form>
