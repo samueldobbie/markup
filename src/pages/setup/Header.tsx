@@ -277,7 +277,7 @@ function InlineEditableText({
       <Tooltip label={editLabel}>
         <ActionIcon
           variant="subtle"
-          color="gray"
+          color="brand"
           size="sm"
           aria-label={editLabel}
           onClick={startEditing}

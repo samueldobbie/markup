@@ -662,7 +662,7 @@ function AttributeSection({ entity, attributes, setAttributes }: AttributeSectio
             <Tooltip label="Edit">
               <ActionIcon
                 variant="subtle"
-                color="gray"
+                color="brand"
                 aria-label={`Edit ${attribute.name}`}
                 onClick={() => setEditingIndex(index)}
               >
