@@ -23,7 +23,8 @@ export function encryptSecret(plaintext: string): string {
 export function decryptSecret(payload: string): string {
   const [ivB64, tagB64, dataB64] = payload.split(":")
 
-  if (!ivB64 || !tagB64 || !dataB64) {
+  // An empty secret ("no API key") encrypts to an empty data segment, so only a missing one is invalid.
+  if (!ivB64 || !tagB64 || dataB64 === undefined) {
     throw new Error("Invalid ciphertext")
   }
 

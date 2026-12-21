@@ -51,6 +51,15 @@ beforeEach(() => {
         return { error: null }
       },
     }),
+    upsert: (values: Record<string, string>) => ({
+      select: () => ({
+        single: async () => {
+          writes.push({ op: "upsert", workspaceId: values.workspace_id, values })
+          savedRow = { ...values }
+          return { data: savedRow, error: null }
+        },
+      }),
+    }),
     update: (values: Record<string, string>) => ({
       eq: (_column: string, workspaceId: string) => ({
         select: () => ({
@@ -63,6 +72,56 @@ beforeEach(() => {
       }),
     }),
   })) as never)
+})
+
+function saveModel(body: unknown) {
+  return modelRoutes.request("/workspaces/w1/model", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+}
+
+describe("PUT /workspaces/:workspaceId/model", () => {
+  const localUrl = "http://127.0.0.1:11434/v1/chat/completions"
+
+  it("saves a configuration without an API key", async () => {
+    savedRow = null
+
+    const response = await saveModel({ baseUrl: localUrl, model: "llama3.2" })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ baseUrl: localUrl, model: "llama3.2", apiKeyLast4: "", configured: true })
+    expect(writes).toHaveLength(1)
+    expect(writes[0].values).toMatchObject({ base_url: localUrl, api_key_ciphertext: "enc:", api_key_last4: "" })
+  })
+
+  it("treats a blank API key as no key", async () => {
+    savedRow = null
+
+    expect((await saveModel({ baseUrl: localUrl, model: "", apiKey: "  " })).status).toBe(200)
+    expect(writes[0].values).toMatchObject({ api_key_ciphertext: "enc:", api_key_last4: "" })
+  })
+
+  it("keeps a configuration without a key keyless when it is saved again", async () => {
+    savedRow = { workspace_id: "w1", base_url: localUrl, model: "llama3.2", api_key_ciphertext: "enc:", api_key_last4: "" }
+
+    expect((await saveModel({ baseUrl: "http://127.0.0.1:1234/v1/chat/completions", model: "other" })).status).toBe(200)
+    expect(writes[0].values).toMatchObject({ model: "other", api_key_ciphertext: "enc:", api_key_last4: "" })
+  })
+
+  it("encrypts a typed key and keeps the saved key for the saved base URL", async () => {
+    await saveModel({ baseUrl: "https://api.openai.com/v1", model: "gpt", apiKey: " sk-typed-1234 " })
+    expect(writes[0].values).toMatchObject({ api_key_ciphertext: "enc:sk-typed-1234", api_key_last4: "1234" })
+
+    await saveModel({ baseUrl: "https://api.openai.com/v1", model: "gpt-next" })
+    expect(writes[1].values).toMatchObject({ model: "gpt-next", api_key_ciphertext: "enc:sk-typed-1234", api_key_last4: "1234" })
+  })
+
+  it("asks for the key again when the base URL of a keyed configuration changes", async () => {
+    expect((await saveModel({ baseUrl: localUrl, model: "llama3.2" })).status).toBe(400)
+    expect(writes).toEqual([])
+  })
 })
 
 describe("POST /workspaces/:workspaceId/model/options", () => {
@@ -83,6 +142,15 @@ describe("POST /workspaces/:workspaceId/model/options", () => {
 
     await listOptions({ baseUrl: "https://evil.example/v1" })
     expect(listProviderModels).toHaveBeenLastCalledWith({ baseUrl: "https://evil.example/v1", apiKey: "" })
+  })
+
+  it("sends no key when the saved configuration has none", async () => {
+    savedRow = { ...savedRow!, base_url: "http://127.0.0.1:11434/v1", api_key_ciphertext: "enc:", api_key_last4: "" }
+
+    const response = await listOptions({ baseUrl: "http://127.0.0.1:11434/v1" })
+
+    expect(response.status).toBe(200)
+    expect(listProviderModels).toHaveBeenLastCalledWith({ baseUrl: "http://127.0.0.1:11434/v1", apiKey: "" })
   })
 
   it("sends no key when nothing is saved", async () => {
