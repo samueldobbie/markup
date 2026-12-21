@@ -7,7 +7,6 @@ import { CollaboratorRole, database, Workspace, WorkspaceCollaborator, Workspace
 import { moveToPage } from "utils/Location"
 import { ModalProps } from "./Interfaces"
 import { toSetupUrl } from "utils/Path"
-import { openConfirmModal } from "@mantine/modals"
 import notify from "utils/Notifications"
 import { confirmDelete } from "utils/ConfirmDelete"
 import { useTutorialProgress } from "./TutorialProgress"
@@ -38,15 +37,9 @@ function WorkspaceTable() {
     )))
   }
 
-  const openConfirmDeleteModal = (workspace: Workspace) => openConfirmModal({
+  const openConfirmDeleteModal = (workspace: Workspace) => confirmDelete({
     title: <>Are you sure you want to delete the '{workspace.name}' workspace?</>,
-    children: (
-      <Text size="sm" c="dimmed">
-        All data associated with this workspace will be
-        irreversibly deleted for all collaborators.
-      </Text>
-    ),
-    labels: { confirm: "Delete", cancel: "Cancel" },
+    message: "All data associated with this workspace will be irreversibly deleted for all collaborators.",
     onConfirm: () => {
       database
         .deleteWorkspace(workspace.id)
@@ -56,7 +49,6 @@ function WorkspaceTable() {
         })
         .catch((e) => notify.error(`Failed to delete the workspace '${workspace.name}'.`, e))
     },
-    centered: true,
   })
 
   useEffect(() => {

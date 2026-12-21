@@ -5,12 +5,12 @@ import { DataTable } from "mantine-datatable"
 import { useEffect, useState } from "react"
 import { database, Ontology } from "storage/database/Database"
 import { ModalProps } from "./Interfaces"
-import { openConfirmModal } from "@mantine/modals"
 import { useDebouncedState } from "@mantine/hooks"
 import { useForm } from "@mantine/form"
 import notify from "utils/Notifications"
 import { Path } from "utils/Path"
 import { Link } from "react-router-dom"
+import { confirmDelete } from "utils/ConfirmDelete"
 import { useTutorialProgress } from "./TutorialProgress"
 
 function OntologyTable() {
@@ -19,15 +19,9 @@ function OntologyTable() {
   const { tutorialProgress, setTutorialProgress } = useTutorialProgress()
   const [ontologies, setOntologies] = useState<Ontology[]>([])
 
-  const openConfirmDelete = (ontology: Ontology) => openConfirmModal({
+  const openConfirmDelete = (ontology: Ontology) => confirmDelete({
     title: <>Are you sure you want to delete the '{ontology.name}' ontology?</>,
-    children: (
-      <Text size="sm" c="dimmed">
-        All data associated with this ontology will be
-        irreversibly deleted for all collaborators.
-      </Text>
-    ),
-    labels: { confirm: "Delete", cancel: "Cancel" },
+    message: "All data associated with this ontology will be irreversibly deleted for all collaborators.",
     onConfirm: () => {
       database
         .deleteOntology(ontology.id, ontology.is_default)
@@ -37,7 +31,6 @@ function OntologyTable() {
         })
         .catch((e) => notify.error("Could not delete ontology.", e))
     },
-    centered: true,
   })
 
   useEffect(() => {
