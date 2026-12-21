@@ -259,6 +259,10 @@ interface Attribute {
 
 const GLOBAL_ATTRIBUTE_KEY = "<ENTITY>"
 
+function isSameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+
 function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, setOpenedModal }: Props) {
   const [entities, setEntities] = useState<string[]>([])
   const [attributes, setAttributes] = useState<Attribute[]>([])
@@ -440,7 +444,7 @@ function EntitySection({ entities, attributes, activeEntity, setEntities, onSele
       return
     }
 
-    if (entities.includes(name) || name === GLOBAL_ATTRIBUTE_KEY) {
+    if (entities.some((entity) => isSameName(entity, name)) || name === GLOBAL_ATTRIBUTE_KEY) {
       setError("That entity already exists.")
       return
     }
@@ -697,7 +701,7 @@ function AttributeForm({ initial, isNew, otherAttributes, onSave, onCancel }: At
       return
     }
 
-    if (otherAttributes.some((other) => other.entity === initial.entity && other.name === trimmedName)) {
+    if (otherAttributes.some((other) => other.entity === initial.entity && isSameName(other.name, trimmedName))) {
       setError("This entity already has an attribute with that name.")
       return
     }
