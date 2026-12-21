@@ -27,32 +27,32 @@ function ResetPassword() {
   })
 
   const handleSubmit = async (values: ResetPasswordForm) => {
-    let hasError = false
+    setAccountUpdated(false)
 
     if (values.password !== values.passwordConf) {
       form.setErrors({
         password: "Passwords do not match",
         passwordConf: "Passwords do not match",
       })
-    } else {
-      const { error } = await supabase.auth.updateUser({
-        password: values.password,
+
+      return
+    }
+
+    const { error } = await supabase.auth.updateUser({
+      password: values.password,
+    })
+
+    if (error) {
+      form.setErrors({
+        password: error.message,
+        passwordConf: error.message,
       })
 
-      if (error) {
-        form.setErrors({
-          password: error.message,
-          passwordConf: error.message,
-        })
-
-        hasError = true
-      }
+      return
     }
 
-    if (!hasError) {
-      form.reset()
-      setAccountUpdated(true)
-    }
+    form.reset()
+    setAccountUpdated(true)
   }
 
   return (
@@ -66,7 +66,7 @@ function ResetPassword() {
       </Text>
 
       <Paper withBorder shadow="xs" p={30} radius="md" mt="xl">
-        <form onSubmit={form.onSubmit(handleSubmit)}>
+        <form onSubmit={form.onSubmit(handleSubmit, () => setAccountUpdated(false))}>
           <Grid>
             {accountUpdated && (
               <Grid.Col span={12}>
