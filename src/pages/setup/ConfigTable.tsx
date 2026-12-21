@@ -242,6 +242,14 @@ function ConfigTable({ workspace, workspaceStatus, setWorkspaceStatus, canEdit }
           workspace={workspace}
           openedModal={openedModal}
           setOpenedModal={setOpenedModal}
+          onConfigSaved={(config) => {
+            const { entities, globalAttributes } = parseJsonConfig(config.content)
+
+            setConfigRecord(config)
+            setEntityCount(entities.length)
+            setAttributeCount(globalAttributes.length + entities.reduce((acc, entity) => acc + entity.attributes.length, 0))
+            setOpenedModal(false)
+          }}
         />
       )}
     </>
@@ -254,6 +262,7 @@ interface Props {
   workspace: Workspace
   openedModal: boolean
   setOpenedModal: (opened: boolean) => void
+  onConfigSaved: (config: WorkspaceConfig) => void
 }
 
 interface Attribute {
@@ -269,7 +278,7 @@ function isSameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
 
-function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, setOpenedModal }: Props) {
+function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, setOpenedModal, onConfigSaved }: Props) {
   const [entities, setEntities] = useState<string[]>([])
   const [attributes, setAttributes] = useState<Attribute[]>([])
   const [selectedEntity, setSelectedEntity] = useState<string | null>(null)
@@ -368,10 +377,10 @@ function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, se
 
     database
       .addWorkspaceConfig(configId, workspace.id, fileName, fileContent)
-      .then(() => {
+      .then((savedConfig) => {
         const blob = new Blob([fileContent], { type: "application/json" })
         saveAs(blob, fileName)
-        window.location.reload()
+        onConfigSaved(savedConfig)
       })
       .catch((e) => notify.error("Failed to use config.", e))
   }
