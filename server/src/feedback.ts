@@ -1,6 +1,7 @@
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { AuthVariables, requireWorkspaceMember } from "./auth.js"
+import { seesOwnAnnotationsOnly } from "./blindAnnotation.js"
 import { getWorkspaceModelRow } from "./model.js"
 import { supabaseAdmin } from "./supabase.js"
 import { isWorkspaceConfigPayload, WorkspaceConfigPayload } from "./types.js"
@@ -334,7 +335,10 @@ async function getDocumentsById(
   return documents
 }
 
-export async function getWorkspaceFeedbackExport(workspaceId: string): Promise<AnnotationFeedbackExport> {
+export async function getWorkspaceFeedbackExport(
+  workspaceId: string,
+  annotatorId?: string,
+): Promise<AnnotationFeedbackExport> {
   const { data: workspace, error: workspaceError } = await supabaseAdmin
     .from("workspace")
     .select("id, name")
@@ -362,13 +366,17 @@ export async function getWorkspaceFeedbackExport(workspaceId: string): Promise<A
       .eq("workspace_id", workspaceId)
       .limit(1)
       .maybeSingle(),
-    fetchAllRows<FeedbackRow>((from, to) => supabaseAdmin
-      .from("workspace_annotation_feedback")
-      .select("id, created_at, document_id, action, source, annotation_id, suggested, accepted, model, model_base_url")
-      .eq("workspace_id", workspaceId)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
-      .range(from, to)),
+    fetchAllRows<FeedbackRow>((from, to) => {
+      const query = supabaseAdmin
+        .from("workspace_annotation_feedback")
+        .select("id, created_at, document_id, action, source, annotation_id, suggested, accepted, model, model_base_url")
+        .eq("workspace_id", workspaceId)
+
+      return (annotatorId ? query.eq("user_id", annotatorId) : query)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    }),
   ])
 
   if (configResult.error || guidelineResult.error) {
@@ -423,7 +431,10 @@ export const feedbackRoutes = new Hono<{ Variables: AuthVariables }>()
 
 feedbackRoutes.get("/workspaces/:workspaceId/feedback", async (c) => {
   const workspaceId = c.req.param("workspaceId")
-  await requireWorkspaceMember(c.get("userId"), workspaceId)
+  const userId = c.get("userId")
+  await requireWorkspaceMember(userId, workspaceId)
 
-  return c.json(await getWorkspaceFeedbackExport(workspaceId))
+  const ownOnly = await seesOwnAnnotationsOnly(userId, workspaceId)
+
+  return c.json(await getWorkspaceFeedbackExport(workspaceId, ownOnly ? userId : undefined))
 })

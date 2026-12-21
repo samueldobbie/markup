@@ -328,4 +328,30 @@ describe("structured search", () => {
       .rejects.toThrow("Query must be valid JSON")
     expect(supabaseAdmin.rpc).not.toHaveBeenCalled()
   })
+
+  it("limits the search to one annotator when asked to", async () => {
+    vi.mocked(supabaseAdmin.rpc).mockResolvedValueOnce({ data: [], error: null } as never)
+
+    await searchWorkspaceDocuments(
+      "ws-1",
+      { query: "{\"entity\": \"Drug\"}", mode: "structured" },
+      { allowConceptual: true, annotatorId: "user-1" },
+    )
+
+    expect(supabaseAdmin.rpc).toHaveBeenCalledWith(
+      "search_workspace_annotations",
+      expect.objectContaining({ p_workspace_id: "ws-1", p_user_id: "user-1" }),
+    )
+  })
+
+  it("matches nothing for a signed-out reader who may only see their own annotations", async () => {
+    const response = await searchWorkspaceDocuments(
+      "ws-1",
+      { query: "{\"entity\": \"Drug\"}", mode: "structured" },
+      { allowConceptual: false, annotatorId: null },
+    )
+
+    expect(response.results).toEqual([])
+    expect(supabaseAdmin.rpc).not.toHaveBeenCalled()
+  })
 })

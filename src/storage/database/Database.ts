@@ -550,7 +550,7 @@ export interface WorkspaceExport {
   annotations: WorkspaceAnnotation[][]
 }
 
-async function getWorkspaceExport(workspaceId: string): Promise<WorkspaceExport> {
+async function getWorkspaceExport(workspaceId: string, annotatorId?: string): Promise<WorkspaceExport> {
   const [documents, annotations] = await Promise.all([
     fetchAllRows<WorkspaceDocumentName>((from, to) => (
       orderDocuments(
@@ -560,14 +560,16 @@ async function getWorkspaceExport(workspaceId: string): Promise<WorkspaceExport>
           .eq("workspace_id", workspaceId),
       ).range(from, to)
     )),
-    fetchAllRows<WorkspaceAnnotation>((from, to) => (
-      supabase
+    fetchAllRows<WorkspaceAnnotation>((from, to) => {
+      const query = supabase
         .from("workspace_annotation")
         .select()
         .eq("workspace_id", workspaceId)
+
+      return (annotatorId ? query.eq("user_id", annotatorId) : query)
         .order("id")
         .range(from, to)
-    )),
+    }),
   ])
 
   const byDocument = new Map<string, WorkspaceAnnotation[]>()

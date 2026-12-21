@@ -15,6 +15,7 @@ import EntitySection from "components/annotate/EntitySection"
 import PanelScrollArea from "components/annotate/PanelScrollArea"
 import AnnotationCard, { AnnotationCardAction } from "components/annotate/AnnotationCard"
 import { deleteAnnotation } from "utils/AnnotationHistory"
+import { useAuth } from "providers/AuthProvider"
 
 const NO_COLLAPSED_ENTITIES: string[] = []
 
@@ -38,9 +39,16 @@ function Output({ workspace }: SectionProps) {
   const [segment, setSegment] = useState<"annotations" | "suggestions">("annotations")
   const [openedViewGuidelineModal, setOpenedViewGuidelineModal] = useState(false)
 
+  // With blind annotation on, only the owner may export other people's work.
+  // isOwner stays undefined until the role is known, and exports wait for it.
+  const { user } = useAuth()
+  const [isOwner, setIsOwner] = useState<boolean>()
+  const exportRoleLoading = workspace.blind_annotation && isOwner === undefined
+  const exportOwnOnly = workspace.blind_annotation && isOwner === false
+
   const exportAnnotations = (format: "json" | "standoff", byAnnotator = false) => {
     Promise.all([
-      database.getWorkspaceExport(workspace.id),
+      database.getWorkspaceExport(workspace.id, exportOwnOnly ? user?.id : undefined),
       byAnnotator ? database.getWorkspaceAnnotators(workspace.id) : Promise.resolve(undefined),
     ])
       .then(([{ documents, annotations }, annotators]) => (
@@ -64,6 +72,29 @@ function Output({ workspace }: SectionProps) {
 
     setGroupedAnnotations(grouped)
   }, [annotations])
+
+  useEffect(() => {
+    setIsOwner(undefined)
+
+    if (!workspace.blind_annotation) {
+      return
+    }
+
+    let cancelled = false
+
+    database
+      .isWorkspaceOwner(workspace.id)
+      .catch(() => false)
+      .then((owner) => {
+        if (!cancelled) {
+          setIsOwner(owner)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [workspace.id, workspace.blind_annotation])
 
   useEffect(() => {
     setGuidelineReady(false)
@@ -105,24 +136,28 @@ function Output({ workspace }: SectionProps) {
                   </Menu.Target>
 
                   <Menu.Dropdown>
-                    <Menu.Item onClick={() => exportAnnotations("json")}>
-                      Annotations (JSON)
+                    <Menu.Item disabled={exportRoleLoading} onClick={() => exportAnnotations("json")}>
+                      {exportOwnOnly ? "My annotations (JSON)" : "Annotations (JSON)"}
                     </Menu.Item>
-                    <Menu.Item onClick={() => exportAnnotations("standoff")}>
-                      Annotations (brat .ann)
+                    <Menu.Item disabled={exportRoleLoading} onClick={() => exportAnnotations("standoff")}>
+                      {exportOwnOnly ? "My annotations (brat .ann)" : "Annotations (brat .ann)"}
                     </Menu.Item>
-                    <Menu.Item
-                      disabled={DEMO_IDS.includes(workspace.id)}
-                      onClick={() => exportAnnotations("json", true)}
-                    >
-                      Per annotator (JSON)
-                    </Menu.Item>
-                    <Menu.Item
-                      disabled={DEMO_IDS.includes(workspace.id)}
-                      onClick={() => exportAnnotations("standoff", true)}
-                    >
-                      Per annotator (brat .ann)
-                    </Menu.Item>
+                    {!exportOwnOnly && (
+                      <>
+                        <Menu.Item
+                          disabled={exportRoleLoading || DEMO_IDS.includes(workspace.id)}
+                          onClick={() => exportAnnotations("json", true)}
+                        >
+                          Per annotator (JSON)
+                        </Menu.Item>
+                        <Menu.Item
+                          disabled={exportRoleLoading || DEMO_IDS.includes(workspace.id)}
+                          onClick={() => exportAnnotations("standoff", true)}
+                        >
+                          Per annotator (brat .ann)
+                        </Menu.Item>
+                      </>
+                    )}
                     <Menu.Item
                       disabled={DEMO_IDS.includes(workspace.id)}
                       onClick={() => exportAnnotationFeedback(workspace)}

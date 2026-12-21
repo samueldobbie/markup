@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { compileAnnotationQuery } from "./annotationQuery.js"
 import { AuthVariables, requireWorkspaceReader } from "./auth.js"
+import { seesOwnAnnotationsOnly } from "./blindAnnotation.js"
 import { completeJson } from "./complete.js"
 import { getWorkspaceModelCredentials, getWorkspaceModelRow } from "./model.js"
 import type { WorkspaceModelCredentials } from "./model.js"
@@ -62,7 +63,7 @@ interface JudgeDecision {
 export async function searchWorkspaceDocuments(
   workspaceId: string,
   input: { query?: unknown, mode?: unknown },
-  options: { allowConceptual: boolean },
+  options: { allowConceptual: boolean, annotatorId?: string | null },
 ): Promise<DocumentSearchResponse> {
   const requestedMode = parseMode(input.mode)
 
@@ -70,7 +71,11 @@ export async function searchWorkspaceDocuments(
     return {
       mode: "structured",
       modelConfigured: false,
-      results: await searchAnnotations(workspaceId, parseQuery(input.query, MAX_ANNOTATION_QUERY_LENGTH)),
+      results: await searchAnnotations(
+        workspaceId,
+        parseQuery(input.query, MAX_ANNOTATION_QUERY_LENGTH),
+        options.annotatorId,
+      ),
     }
   }
 
@@ -164,14 +169,25 @@ function parseMode(value: unknown): SearchMode {
 
 const MAX_ANNOTATIONS_PER_RESULT = 20
 
-async function searchAnnotations(workspaceId: string, query: string): Promise<DocumentSearchResult[]> {
+// annotatorId limits the search to one annotator's annotations. null means the
+// caller may only see their own but is not signed in, so nothing can match.
+async function searchAnnotations(
+  workspaceId: string,
+  query: string,
+  annotatorId?: string | null,
+): Promise<DocumentSearchResult[]> {
   const compiled = compileAnnotationQuery(query)
+
+  if (annotatorId === null) {
+    return []
+  }
 
   const { data, error } = await supabaseAdmin.rpc("search_workspace_annotations", {
     p_workspace_id: workspaceId,
     p_all: compiled.all,
     p_none: compiled.none,
     p_limit: SEARCH_CANDIDATE_LIMIT,
+    ...(annotatorId ? { p_user_id: annotatorId } : {}),
   })
 
   if (error) {
@@ -579,9 +595,14 @@ export const searchRoutes = new Hono<{ Variables: Partial<AuthVariables> }>()
 
 searchRoutes.post("/workspaces/:workspaceId/search", async (c) => {
   const workspaceId = c.req.param("workspaceId")
-  const { isMember } = await requireWorkspaceReader(c.get("userId"), workspaceId)
+  const userId = c.get("userId")
+  const { isMember } = await requireWorkspaceReader(userId, workspaceId)
 
   const body = await readJsonBody<{ query: unknown, mode: unknown }>(c)
+  const ownOnly = await seesOwnAnnotationsOnly(userId, workspaceId)
 
-  return c.json(await searchWorkspaceDocuments(workspaceId, body, { allowConceptual: isMember }))
+  return c.json(await searchWorkspaceDocuments(workspaceId, body, {
+    allowConceptual: isMember,
+    annotatorId: ownOnly ? userId ?? null : undefined,
+  }))
 })
