@@ -25,7 +25,7 @@ function OntologyTable() {
     children: (
       <Text size="sm" c="dimmed">
         All data associated with this ontology will be
-        irreversible deleted for all collaborators.
+        irreversibly deleted for all collaborators.
       </Text>
     ),
     labels: { confirm: "Delete", cancel: "Cancel" },

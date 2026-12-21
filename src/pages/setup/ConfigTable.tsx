@@ -174,7 +174,7 @@ function ConfigTable({ workspace, workspaceStatus, setWorkspaceStatus }: Section
                   </Text>
 
                   <Text size="sm" c="dimmed">
-                    {entityCount} entities - {attributeCount} attributes
+                    {entityCount} {entityCount === 1 ? "entity" : "entities"} - {attributeCount} {attributeCount === 1 ? "attribute" : "attributes"}
                   </Text>
                 </>
               ),

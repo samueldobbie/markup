@@ -136,7 +136,7 @@ function ComparisonModal({
         <Text fw={600}>
           {disagreements.length === 0
             ? "No disagreements"
-            : `${disagreements.length} of ${comparisons.length} annotations disagree`}
+            : `${disagreements.length} of ${comparisons.length} ${comparisons.length === 1 ? "annotation disagrees" : "annotations disagree"}`}
         </Text>
 
         <Switch
@@ -285,7 +285,7 @@ function AnnotatorColumn({
         </Text>
 
         <Text c="dimmed" fz={12}>
-          {annotations.length} annotations
+          {annotations.length} {annotations.length === 1 ? "annotation" : "annotations"}
         </Text>
       </Group>
 

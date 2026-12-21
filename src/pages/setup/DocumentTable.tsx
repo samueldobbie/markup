@@ -29,7 +29,7 @@ function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus }: Secti
       : parseStandoffAnnotations(content)
 
     await database.addWorkspaceAnnotations(workspace.id, documentId, rawAnnotations)
-    notify.success(`${rawAnnotations.length} annotations uploaded.`)
+    notify.success(`${rawAnnotations.length} ${rawAnnotations.length === 1 ? "annotation" : "annotations"} uploaded.`)
   }
 
   const uploadAnnotationsForDocument = (documentId: string, file: File) => {
@@ -55,7 +55,7 @@ function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus }: Secti
 
     database
       .addWorkspaceDocuments(workspace.id, files)
-      .then((insertedDocuments) => notify.success(`${insertedDocuments.length} documents uploaded.`))
+      .then((insertedDocuments) => notify.success(`${insertedDocuments.length} ${insertedDocuments.length === 1 ? "document" : "documents"} uploaded.`))
       .catch((e) => notify.error("Failed to upload documents.", e))
       .finally(refresh)
   }
@@ -156,7 +156,7 @@ function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus }: Secti
 
                 {document.annotation_count > 0 && (
                   <Text size="sm" c="dimmed">
-                    {document.annotation_count} annotations
+                    {document.annotation_count} {document.annotation_count === 1 ? "annotation" : "annotations"}
                   </Text>
                 )}
 

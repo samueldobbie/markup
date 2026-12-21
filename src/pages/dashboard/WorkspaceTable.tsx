@@ -31,7 +31,7 @@ function WorkspaceTable() {
     children: (
       <Text size="sm" c="dimmed">
         All data associated with this workspace will be
-        irreversible deleted for all collaborators.
+        irreversibly deleted for all collaborators.
       </Text>
     ),
     labels: { confirm: "Delete", cancel: "Cancel" },
@@ -90,7 +90,7 @@ function WorkspaceTable() {
                 <Text size="sm" c="dimmed">
                   {ownedWorkspaceIds.includes(workspace.id) && (
                     <>
-                      {workspace.description || "No description"} - {workspace.collaborators} collaborators
+                      {workspace.description || "No description"} - {workspace.collaborators} {workspace.collaborators === 1 ? "collaborator" : "collaborators"}
                     </>
                   )}
 
