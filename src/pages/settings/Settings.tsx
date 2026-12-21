@@ -1,7 +1,10 @@
-import { TextInput, SimpleGrid, Group, Title, Button, Container, Text, Code } from "@mantine/core"
+import { TextInput, SimpleGrid, Group, Title, Button, Container, Text, Code, Divider, Modal, List } from "@mantine/core"
 import { useForm } from "@mantine/form"
 import { useEffect, useState } from "react"
+import { apiFetch } from "utils/Api"
+import { moveToPage } from "utils/Location"
 import notify from "utils/Notifications"
+import { Path } from "utils/Path"
 import { supabase } from "utils/Supabase"
 
 interface SettingsForm {
@@ -143,7 +146,138 @@ function Settings() {
           </Button>
         </Group>
       </form>
+
+      <Divider my={40} />
+
+      <DeleteAccount email={email} />
     </Container>
+  )
+}
+
+interface AccountSummary {
+  ownedWorkspaces: number
+  sharedWorkspaces: number
+  ownedOntologies: number
+}
+
+function countOf(count: number, singular: string, plural: string) {
+  return `${count} ${count === 1 ? singular : plural}`
+}
+
+function DeleteAccount({ email }: { email: string }) {
+  const [opened, setOpened] = useState(false)
+  const [summary, setSummary] = useState<AccountSummary>()
+  const [confirmation, setConfirmation] = useState("")
+  const [deleting, setDeleting] = useState(false)
+
+  const confirmed = email !== "" && confirmation.trim().toLowerCase() === email.toLowerCase()
+
+  const open = () => {
+    setConfirmation("")
+    setSummary(undefined)
+    setOpened(true)
+
+    apiFetch<AccountSummary>("/api/account")
+      .then(setSummary)
+      .catch((e) => notify.error("Failed to load what will be deleted.", e))
+  }
+
+  const close = () => {
+    if (!deleting) {
+      setOpened(false)
+    }
+  }
+
+  const deleteAccount = async () => {
+    if (!confirmed || deleting) {
+      return
+    }
+
+    setDeleting(true)
+
+    try {
+      await apiFetch("/api/account", { method: "DELETE" })
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : "Failed to delete account.", e instanceof Error ? e : undefined)
+      setDeleting(false)
+      return
+    }
+
+    // The account no longer exists, so only this browser's session is left to clear.
+    await supabase.auth.signOut({ scope: "local" }).catch(() => undefined)
+    moveToPage(Path.Home)
+  }
+
+  return (
+    <>
+      <Title order={3}>
+        Delete account
+      </Title>
+
+      <Text mt="xs" c="dimmed">
+        Permanently delete your account along with the workspaces and ontologies you own.
+      </Text>
+
+      <Button mt="md" color="red" variant="light" onClick={open}>
+        Delete account
+      </Button>
+
+      <Modal
+        opened={opened}
+        onClose={close}
+        title="Are you sure you want to delete your account?"
+        centered
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            void deleteAccount()
+          }}
+        >
+          <Text size="sm" c="dimmed">
+            This cannot be undone. Deleting your account will:
+          </Text>
+
+          <List size="sm" c="dimmed" mt="xs" spacing={4}>
+            <List.Item>
+              Delete {summary ? countOf(summary.ownedWorkspaces, "workspace", "workspaces") : "the workspaces"} you
+              own, with all documents, configs, guidelines and annotations, for you and every collaborator
+            </List.Item>
+
+            <List.Item>
+              Delete {summary ? countOf(summary.ownedOntologies, "ontology", "ontologies") : "the ontologies"} you
+              uploaded, including from any workspace that links them
+            </List.Item>
+
+            <List.Item>
+              Remove you from {summary ? countOf(summary.sharedWorkspaces, "workspace", "workspaces") : "the workspaces"} shared
+              with you. Annotations you made there are kept, but are no longer linked to you
+            </List.Item>
+          </List>
+
+          <TextInput
+            mt="md"
+            label={<>Type <b>{email}</b> to confirm</>}
+            placeholder={email}
+            autoComplete="off"
+            data-autofocus
+            value={confirmation}
+            disabled={deleting}
+            onChange={(event) => setConfirmation(event.currentTarget.value)}
+          />
+
+          <Group justify="flex-end" mt="lg">
+            <Button variant="default" onClick={close} disabled={deleting}>
+              Cancel
+            </Button>
+
+            <Button type="submit" color="red" disabled={!confirmed} loading={deleting}>
+              Delete account
+            </Button>
+          </Group>
+        </form>
+      </Modal>
+    </>
   )
 }
 
