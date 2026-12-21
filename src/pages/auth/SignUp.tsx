@@ -18,6 +18,7 @@ function SignUp() {
       passwordConf: "",
     },
     validate: {
+      email: (value) => (/^\S+@\S+\.\S+$/.test(value) ? null : "Must be a valid email address"),
       password: (value) => (value.length > 6 ? null : "Must be longer than 6 characters"),
       passwordConf: (value) => (value.length > 6 ? null : "Must be longer than 6 characters"),
     },
@@ -65,6 +66,7 @@ function SignUp() {
             required
             withAsterisk
             label="Email"
+            type="email"
             placeholder="your@email.com"
             {...form.getInputProps("email")}
           />
