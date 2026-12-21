@@ -1,12 +1,11 @@
 import { Card, Checkbox, Text, Group } from "@mantine/core"
 import { Link } from "react-router-dom"
-import { useDashboardStore } from "storage/state/Dashboard"
 import { Path } from "utils/Path"
 import classes from "./AccountOverview.module.css"
+import { useTutorialProgress } from "./TutorialProgress"
 
 function AccountOverview() {
-  const tutorialProgress = useDashboardStore((s) => s.tutorialProgress)
-  const setTutorialProgress = useDashboardStore((s) => s.setTutorialProgress)
+  const { tutorialProgress, setTutorialProgress } = useTutorialProgress()
 
   return (
     <Card shadow="xs" radius={5} p="xl" className={classes.card}>

@@ -1,4 +1,3 @@
-import { useDashboardStore } from "storage/state/Dashboard"
 import { Group, Button, ActionIcon, Grid, Modal, TextInput, useMantineTheme, useComputedColorScheme, Text, Card, Table, Center, Tooltip } from "@mantine/core"
 import { Dropzone } from "@mantine/dropzone"
 import { IconFile, IconUpload, IconX, IconSearch, IconCheck, IconPlus, IconTrashX } from "@tabler/icons-react"
@@ -12,12 +11,12 @@ import { useForm } from "@mantine/form"
 import notify from "utils/Notifications"
 import { Path } from "utils/Path"
 import { Link } from "react-router-dom"
+import { useTutorialProgress } from "./TutorialProgress"
 
 function OntologyTable() {
   const [openExploreModal, setOpenExploreModal] = useState(false)
   const [openUploadModal, setOpenUploadModal] = useState(false)
-  const tutorialProgress = useDashboardStore((s) => s.tutorialProgress)
-  const setTutorialProgress = useDashboardStore((s) => s.setTutorialProgress)
+  const { tutorialProgress, setTutorialProgress } = useTutorialProgress()
   const [ontologies, setOntologies] = useState<Ontology[]>([])
 
   const openConfirmDelete = (ontology: Ontology) => openConfirmModal({

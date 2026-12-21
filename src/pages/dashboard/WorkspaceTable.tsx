@@ -1,4 +1,3 @@
-import { useDashboardStore } from "storage/state/Dashboard"
 import { Group, Button, ActionIcon, Text, Grid, Modal, TextInput, Card, Tooltip, Avatar, Select } from "@mantine/core"
 import { useForm } from "@mantine/form"
 import { IconPlayerPlay, IconTrashX, IconUsers } from "@tabler/icons-react"
@@ -11,6 +10,7 @@ import { toSetupUrl } from "utils/Path"
 import { openConfirmModal } from "@mantine/modals"
 import notify from "utils/Notifications"
 import { confirmDelete } from "utils/ConfirmDelete"
+import { useTutorialProgress } from "./TutorialProgress"
 
 const ROLE_OPTIONS: Array<{ value: CollaboratorRole, label: string }> = [
   { value: "editor", label: "Editor" },
@@ -200,8 +200,7 @@ interface CreateWorkspaceForm {
 }
 
 function CreateWorkspaceModal({ openedModal, setOpenedModal }: ModalProps) {
-  const tutorialProgress = useDashboardStore((s) => s.tutorialProgress)
-  const setTutorialProgress = useDashboardStore((s) => s.setTutorialProgress)
+  const { tutorialProgress, setTutorialProgress } = useTutorialProgress()
 
   const form = useForm({
     initialValues: {
