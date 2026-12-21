@@ -18,6 +18,7 @@ import PanelScrollArea from "components/annotate/PanelScrollArea"
 import { TutorialStep, useTutorialStep, useTutorialStore } from "storage/state/Tutorial"
 import { Path } from "utils/Path"
 import { deleteAnnotation } from "utils/AnnotationHistory"
+import { useAuth } from "providers/AuthProvider"
 
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError"
@@ -51,6 +52,8 @@ function Config({ workspace }: SectionProps) {
   const stopEditingAnnotation = useAnnotateStore((s) => s.stopEditingAnnotation)
   const tutorialStep = useTutorialStep()
   const finishTutorial = useTutorialStore((s) => s.finish)
+  const { user } = useAuth()
+  const signedIn = user !== null
   const [selectedText, setSelectedText] = useState("")
   const [suggestedEntity, setSuggestedEntity] = useState("")
   const [suggestedAttributes, setSuggestedAttributes] = useState<Record<string, string>>({})
@@ -160,7 +163,8 @@ function Config({ workspace }: SectionProps) {
   }, [proposedAnnotation, pendingSuggestion, editingAnnotation, document, config, setActiveEntity, setPopulatedAttributes, setActiveOntologyConcept])
 
   useEffect(() => {
-    if (selectedText === "") {
+    // Suggestions need a signed-in session, which demo visitors don't have
+    if (!signedIn || selectedText === "") {
       setSuggestedEntity("")
       return
     }
@@ -183,10 +187,10 @@ function Config({ workspace }: SectionProps) {
       })
 
     return () => controller.abort()
-  }, [config, selectedText, workspace.id])
+  }, [config, selectedText, signedIn, workspace.id])
 
   useEffect(() => {
-    if (activeEntity === "" || selectedText === "") {
+    if (!signedIn || activeEntity === "" || selectedText === "") {
       setSuggestedAttributes({})
       return
     }
@@ -221,7 +225,7 @@ function Config({ workspace }: SectionProps) {
       })
 
     return () => controller.abort()
-  }, [activeEntity, selectedText, config, workspace.id])
+  }, [activeEntity, selectedText, config, signedIn, workspace.id])
 
   const buildAttributes = (base: WorkspaceAnnotation["attributes"] = {}) => {
     const preserved = Object.fromEntries(

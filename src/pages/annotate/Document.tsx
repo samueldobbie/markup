@@ -478,6 +478,8 @@ function isAbortError(error: unknown): boolean {
 function SearchDocumentModal({ workspaceId, documentCount, openedModal, setOpenedModal }: Props) {
   const setDocumentIndex = useAnnotateStore((s) => s.setDocumentIndex)
   const config = useAnnotateStore((s) => s.config)
+  const { user } = useAuth()
+  const signedIn = user !== null
 
   const [searchTarget, setSearchTarget] = useState<SearchTarget>("text")
   const [inputValue, setInputValue] = useState("")
@@ -506,10 +508,16 @@ function SearchDocumentModal({ workspaceId, documentCount, openedModal, setOpene
       return
     }
 
+    // The model endpoint needs a signed-in session, which demo visitors don't have
+    if (!signedIn) {
+      setModelConfigured(false)
+      return
+    }
+
     getWorkspaceModel(workspaceId)
       .then((model) => setModelConfigured(model.configured))
       .catch(() => setModelConfigured(false))
-  }, [openedModal, setSearchTerm, workspaceId])
+  }, [openedModal, setSearchTerm, signedIn, workspaceId])
 
   useEffect(() => {
     if (!openedModal) {
@@ -706,7 +714,9 @@ function SearchDocumentModal({ workspaceId, documentCount, openedModal, setOpene
 
       {searchTarget === "text" && !modelConfigured && (
         <Text size="sm" c="dimmed" mt={8}>
-          Keyword search. Configure AI in workspace settings for conceptual search.
+          {signedIn
+            ? "Keyword search. Configure AI in workspace settings for conceptual search."
+            : "Keyword search. Sign in to use conceptual search in your own workspaces."}
         </Text>
       )}
 
