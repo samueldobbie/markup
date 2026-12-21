@@ -47,16 +47,41 @@ function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus, canEdit
       .finally(refresh)
   }
 
-  const uploadAnnotationFiles = (files: File[]) => {
-    Promise.all(files.map(async (file) => {
-      const document = await database.findWorkspaceDocumentForFile(workspace.id, file.name)
+  const uploadAnnotationFiles = async (files: File[]) => {
+    if (files.length === 0) return
 
-      if (document) {
+    const skipped: string[] = []
+    const failed: string[] = []
+    let uploaded = 0
+
+    await Promise.all(files.map(async (file) => {
+      try {
+        const document = await database.findWorkspaceDocumentForFile(workspace.id, file.name)
+
+        if (!document) {
+          skipped.push(file.name)
+          return
+        }
+
         await uploadAnnotations(document.id, file)
+        uploaded += 1
+      } catch (e) {
+        console.error(e)
+        failed.push(file.name)
       }
     }))
-      .catch((e) => notify.error("Failed to upload annotations.", e))
-      .finally(refresh)
+
+    if (failed.length > 0) {
+      notify.error(`Failed to upload annotations from ${listFileNames(failed)}.`)
+    }
+
+    if (skipped.length > 0 && uploaded === 0 && failed.length === 0) {
+      notify.error(`No annotations were uploaded, as no document matches the name of ${listFileNames(skipped)}. Name each annotation file after its document (e.g. 'note.json' for 'note.txt').`)
+    } else if (skipped.length > 0) {
+      notify.warning(`Skipped ${skipped.length} ${skipped.length === 1 ? "file" : "files"}, as no document matches the name of ${listFileNames(skipped)}.`)
+    }
+
+    refresh()
   }
 
   const getExistingDocumentNames = async () => {
