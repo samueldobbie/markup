@@ -172,6 +172,24 @@ function DeleteAccount({ email }: { email: string }) {
 
   const confirmed = email !== "" && confirmation.trim().toLowerCase() === email.toLowerCase()
 
+  const consequences = summary
+    ? [
+      ...(summary.ownedWorkspaces > 0 ? [
+        `Delete the ${countOf(summary.ownedWorkspaces, "workspace", "workspaces")} you own, with all documents, configs, guidelines and annotations, for you and every collaborator`,
+      ] : []),
+      ...(summary.ownedOntologies > 0 ? [
+        `Delete the ${countOf(summary.ownedOntologies, "ontology", "ontologies")} you uploaded, including from any workspace that links ${summary.ownedOntologies === 1 ? "it" : "them"}`,
+      ] : []),
+      ...(summary.sharedWorkspaces > 0 ? [
+        `Remove you from the ${countOf(summary.sharedWorkspaces, "workspace", "workspaces")} shared with you. Annotations you made there are kept, but are no longer linked to you`,
+      ] : []),
+    ]
+    : [
+      "Delete the workspaces you own, with all documents, configs, guidelines and annotations, for you and every collaborator",
+      "Delete the ontologies you uploaded, including from any workspace that links them",
+      "Remove you from the workspaces shared with you. Annotations you made there are kept, but are no longer linked to you",
+    ]
+
   const open = () => {
     setConfirmation("")
     setSummary(undefined)
@@ -235,30 +253,25 @@ function DeleteAccount({ email }: { email: string }) {
           }}
         >
           <Text size="sm" c="dimmed">
-            This cannot be undone. Deleting your account will:
+            This cannot be undone. {consequences.length > 0
+              ? "Deleting your account will also:"
+              : summary && "You have no workspaces or ontologies, so only your account will be deleted."}
           </Text>
 
-          <List size="sm" c="dimmed" mt="xs" spacing={4}>
-            <List.Item>
-              Delete {summary ? countOf(summary.ownedWorkspaces, "workspace", "workspaces") : "the workspaces"} you
-              own, with all documents, configs, guidelines and annotations, for you and every collaborator
-            </List.Item>
-
-            <List.Item>
-              Delete {summary ? countOf(summary.ownedOntologies, "ontology", "ontologies") : "the ontologies"} you
-              uploaded, including from any workspace that links them
-            </List.Item>
-
-            <List.Item>
-              Remove you from {summary ? countOf(summary.sharedWorkspaces, "workspace", "workspaces") : "the workspaces"} shared
-              with you. Annotations you made there are kept, but are no longer linked to you
-            </List.Item>
-          </List>
+          {consequences.length > 0 && (
+            <List size="sm" c="dimmed" mt="xs" spacing={4}>
+              {consequences.map((consequence) => (
+                <List.Item key={consequence}>
+                  {consequence}
+                </List.Item>
+              ))}
+            </List>
+          )}
 
           <TextInput
             mt="md"
             label={<>Type <b>{email}</b> to confirm</>}
-            placeholder={email}
+            placeholder="Your email"
             autoComplete="off"
             data-autofocus
             value={confirmation}
