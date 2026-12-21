@@ -10,6 +10,7 @@ import { toSetupUrl } from "utils/Path"
 import notify from "utils/Notifications"
 import { confirmDelete } from "utils/ConfirmDelete"
 import { useTutorialProgress } from "./TutorialProgress"
+import classes from "./DashboardTable.module.css"
 
 const ROLE_OPTIONS: Array<{ value: CollaboratorRole, label: string }> = [
   { value: "editor", label: "Editor" },
@@ -67,32 +68,38 @@ function WorkspaceTable() {
   }, [])
 
   return (
-    <Card shadow="xs" radius={5}>
+    <Card shadow="xs" radius={5} className={classes.card}>
+      <Group justify="space-between" gap="xs" className={classes.header}>
+        <Text fz={16} component="div">
+          Workspaces
+
+          <Text fz={13} c="dimmed">
+            Your annotation sessions
+          </Text>
+        </Text>
+
+        <Button onClick={() => setOpenedCreateWorkspaceModal(true)}>
+          Create workspace
+        </Button>
+      </Group>
+
       <DataTable
+        noHeader
         withTableBorder={false}
         emptyState="Create a workspace to start annotating"
         borderRadius={5}
-        style={{ minHeight: "400px" }}
+        className={classes.records}
         records={workspaces}
         columns={[
           {
             accessor: "name",
-            title: (
-              <Text fz={16} component="div">
-                Workspaces
-
-                <Text fz={13} c="dimmed">
-                  Your annotation sessions
-                </Text>
-              </Text>
-            ),
             render: (workspace) => (
               <>
-                <Text>
+                <Text className={classes.name}>
                   {workspace.name}
                 </Text>
 
-                <Text size="sm" c="dimmed">
+                <Text size="sm" c="dimmed" className={classes.name}>
                   {ownedWorkspaceIds.includes(workspace.id) && (
                     <>
                       {workspace.description || "No description"} - {workspace.collaborators} {workspace.collaborators === 1 ? "collaborator" : "collaborators"}
@@ -110,11 +117,6 @@ function WorkspaceTable() {
           },
           {
             accessor: "actions",
-            title: (
-              <Button onClick={() => setOpenedCreateWorkspaceModal(true)}>
-                Create workspace
-              </Button>
-            ),
             textAlign: "right",
             render: (workspace) => (
               <Group gap={8} justify="flex-end" wrap="nowrap">

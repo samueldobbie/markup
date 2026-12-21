@@ -12,6 +12,7 @@ import { Path } from "utils/Path"
 import { Link } from "react-router-dom"
 import { confirmDelete } from "utils/ConfirmDelete"
 import { useTutorialProgress } from "./TutorialProgress"
+import classes from "./DashboardTable.module.css"
 
 function OntologyTable() {
   const [openExploreModal, setOpenExploreModal] = useState(false)
@@ -45,33 +46,51 @@ function OntologyTable() {
   }
 
   return (
-    <Card shadow="xs" radius={5}>
+    <Card shadow="xs" radius={5} className={classes.card}>
+      <Group justify="space-between" gap="xs" className={classes.header}>
+        <Text fz={16} component="div">
+          Ontology
+
+          <Text fz={13} c="dimmed">
+            Terminologies for mapping
+          </Text>
+        </Text>
+
+        <Group gap={8}>
+          <Button variant="subtle" onClick={() => {
+            setOpenExploreModal(true)
+            setTutorialProgress({
+              ...tutorialProgress,
+              "exploreOntologies": true,
+            })
+          }} mr={5}>
+            Use common ontology
+          </Button>
+
+          <Button onClick={() => setOpenUploadModal(true)}>
+            Upload ontology
+          </Button>
+        </Group>
+      </Group>
+
       <DataTable
+        noHeader
         withTableBorder={false}
         highlightOnHover
         emptyState="Upload an ontology or add an existing one"
         borderRadius={5}
-        style={{ minHeight: "400px" }}
+        className={classes.records}
         records={ontologies}
         columns={[
           {
             accessor: "name",
-            title: (
-              <Text fz={16} component="div">
-                Ontology
-
-                <Text fz={13} c="dimmed">
-                  Terminologies for mapping
-                </Text>
-              </Text>
-            ),
             render: (ontology) => (
               <>
-                <Text>
+                <Text className={classes.name}>
                   {ontology.name}
                 </Text>
 
-                <Text size="sm" c="dimmed">
+                <Text size="sm" c="dimmed" className={classes.name}>
                   {ontology.description}
                 </Text>
               </>
@@ -79,23 +98,6 @@ function OntologyTable() {
           },
           {
             accessor: "actions",
-            title: (
-              <Group gap={8} justify="flex-end" wrap="nowrap">
-                <Button variant="subtle" onClick={() => {
-                  setOpenExploreModal(true)
-                  setTutorialProgress({
-                    ...tutorialProgress,
-                    "exploreOntologies": true,
-                  })
-                }} mr={5}>
-                  Use common ontology
-                </Button>
-
-                <Button onClick={() => setOpenUploadModal(true)}>
-                  Upload ontology
-                </Button>
-              </Group>
-            ),
             textAlign: "right",
             render: (ontology) => (
               <Group gap={8} justify="flex-end" wrap="nowrap">

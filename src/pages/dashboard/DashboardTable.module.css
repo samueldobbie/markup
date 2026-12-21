@@ -1,0 +1,17 @@
+.card {
+  min-height: calc(400px + 2 * var(--card-padding));
+}
+
+/* Looks like a table header row, but its title and actions wrap when the card is narrow. */
+.header {
+  padding: rem(7px) var(--mantine-spacing-xs);
+  border-bottom: rem(1px) solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+}
+
+.records {
+  flex: 1 0 auto;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
