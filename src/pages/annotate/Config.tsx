@@ -340,9 +340,10 @@ function Config({ workspace }: SectionProps) {
 
   return (
     <Card shadow="xs" radius={5} p="xl">
-      {/* Keeps the same overall height as the document panel, with the scrollable
-          fields taking whatever space the pinned button leaves */}
-      <Stack h="76vh" gap="md">
+      {/* Side by side (md and up), keeps the same overall height as the document
+          panel, with the scrollable fields taking whatever space the pinned button
+          leaves. Stacked on narrower screens, the panel grows to fit its fields */}
+      <Stack h={{ base: "auto", md: "76vh" }} gap="md">
         <PanelScrollArea style={{ flex: 1, minHeight: 0 }}>
           <Grid overflow="clip">
             {editingAnnotation && (
