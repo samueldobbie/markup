@@ -15,3 +15,11 @@
 .name {
   overflow-wrap: anywhere;
 }
+
+.collaboratorsIcon {
+  color: light-dark(var(--mantine-color-cyan-8), #acf2fa);
+}
+
+.openIcon {
+  color: light-dark(var(--mantine-color-green-8), #8ad98a);
+}

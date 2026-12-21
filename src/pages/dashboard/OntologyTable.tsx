@@ -105,6 +105,7 @@ function OntologyTable() {
                   <ActionIcon
                     color="brand"
                     variant="subtle"
+                    aria-label={`Delete ontology ${ontology.name}`}
                     onClick={() => openConfirmDelete(ontology)}
                   >
                     <IconTrashX

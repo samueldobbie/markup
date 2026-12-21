@@ -125,6 +125,7 @@ function WorkspaceTable() {
                     <ActionIcon
                       color="brand"
                       variant="subtle"
+                      aria-label={`Delete workspace ${workspace.name}`}
                       onClick={() => openConfirmDeleteModal(workspace)}
                     >
                       <IconTrashX
@@ -140,6 +141,7 @@ function WorkspaceTable() {
                     <ActionIcon
                       color="brand"
                       variant="subtle"
+                      aria-label={`Manage collaborators of ${workspace.name}`}
                       onClick={() => {
                         setWorkspace(workspace)
                         setOpenedManageCollaboratorsModal(true)
@@ -147,7 +149,7 @@ function WorkspaceTable() {
                     >
                       <IconUsers
                         size={16}
-                        color="#acf2fa"
+                        className={classes.collaboratorsIcon}
                       />
                     </ActionIcon>
                   </Tooltip>
@@ -157,11 +159,12 @@ function WorkspaceTable() {
                   <ActionIcon
                     color="brand"
                     variant="subtle"
+                    aria-label={`Open workspace ${workspace.name}`}
                     onClick={() => moveToPage(toSetupUrl(workspace.id))}
                   >
                     <IconPlayerPlay
                       size={16}
-                      color="#8ad98a"
+                      className={classes.openIcon}
                     />
                   </ActionIcon>
                 </Tooltip>
