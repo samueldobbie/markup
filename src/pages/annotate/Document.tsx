@@ -1,5 +1,5 @@
 import { useAnnotateStore } from "storage/state/Annotate"
-import { ActionIcon, Anchor, Badge, Button, Card, Center, Divider, Grid, Group, Loader, Modal, Pagination, ScrollArea, SegmentedControl, Select, Textarea, TextInput, Text, Tooltip } from "@mantine/core"
+import { ActionIcon, Anchor, Badge, Button, Card, Center, Divider, Grid, Group, Loader, Modal, Pagination, ScrollArea, SegmentedControl, Select, Stack, Textarea, TextInput, Text, Tooltip } from "@mantine/core"
 import { IconArrowBackUp, IconArrowForwardUp, IconChevronLeft, IconHelp, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconSearch } from "@tabler/icons-react"
 import { database, WorkspaceDocument, WorkspaceDocumentName } from "storage/database/Database"
 import { MouseEvent, useEffect, useRef, useState } from "react"
@@ -15,6 +15,7 @@ import { redoAnnotationChange, undoAnnotationChange } from "utils/AnnotationHist
 import { TutorialStep, useTutorialStep, useTutorialStore } from "storage/state/Tutorial"
 import TutorialHint from "components/annotate/TutorialHint"
 import PanelScrollArea from "components/annotate/PanelScrollArea"
+import DocumentNotes from "./DocumentNotes"
 import { useAuth } from "providers/AuthProvider"
 import "./Document.css"
 
@@ -260,197 +261,203 @@ function Document({ workspace }: SectionProps) {
         p="xl"
         className={tutorialStep === TutorialStep.SelectText ? "tutorial-pulse" : undefined}
       >
-        <PanelScrollArea style={{ height: "76vh" }}>
-          {loadingDocuments && (
-            <Center h="76vh">
-              <Loader size="sm" />
-            </Center>
-          )}
+        <Stack h="76vh" gap="md">
+          <PanelScrollArea style={{ flex: 1, minHeight: 0 }}>
+            {loadingDocuments && (
+              <Center h="76vh">
+                <Loader size="sm" />
+              </Center>
+            )}
 
-          {!loadingDocuments && documentCount === 0 && (
-            <Center h="76vh">
-              <Text c="dimmed" size="sm">
-                This workspace has no documents.
-              </Text>
-            </Center>
-          )}
+            {!loadingDocuments && documentCount === 0 && (
+              <Center h="76vh">
+                <Text c="dimmed" size="sm">
+                  This workspace has no documents.
+                </Text>
+              </Center>
+            )}
 
-          {!loadingDocuments && documentCount > 0 && (
-            <Grid overflow="clip">
-              <Grid.Col span={12}>
-                <Group justify="space-between" gap="xs">
-                  <Group gap={0} wrap="nowrap" style={{ flex: "1 1 240px", minWidth: 0 }}>
-                    <ActionIcon
-                      className="document-nav-arrow"
-                      size="lg"
-                      color="brand"
-                      variant="transparent"
-                      onClick={moveToFirstDocument}
-                      disabled={documentIndex <= 0}
-                    >
-                      <IconChevronsLeft size={16} />
-                    </ActionIcon>
-
-                    <ActionIcon
-                      className="document-nav-arrow"
-                      size="lg"
-                      color="brand"
-                      variant="transparent"
-                      onClick={moveToPreviousDocument}
-                      disabled={documentIndex <= 0}
-                    >
-                      <IconChevronLeft size={16} />
-                    </ActionIcon>
-
-                    <Select
-                      size="md"
-                      style={{ flex: 1, minWidth: 0, maxWidth: 260 }}
-                      data={namePage.names.map((name, offset) => ({
-                        value: String(namePage.start + offset),
-                        label: name.name,
-                      }))}
-                      value={String(documentIndex)}
-                      allowDeselect={false}
-                      onChange={(value) => {
-                        if (value !== null) {
-                          setDocumentIndex(Number(value))
-                        }
-                      }}
-                    />
-
-                    <Text size="sm" c="dimmed" ml={10} mr={4} style={{ whiteSpace: "nowrap" }}>
-                      {documentIndex + 1} / {documentCount}
-                    </Text>
-
-                    <ActionIcon
-                      className="document-nav-arrow"
-                      size="lg"
-                      color="brand"
-                      variant="transparent"
-                      onClick={moveToNextDocument}
-                      disabled={documentIndex >= documentCount - 1}
-                    >
-                      <IconChevronRight size={16} />
-                    </ActionIcon>
-
-                    <ActionIcon
-                      className="document-nav-arrow"
-                      size="lg"
-                      color="brand"
-                      variant="transparent"
-                      onClick={moveToLastDocument}
-                      disabled={documentIndex >= documentCount - 1}
-                    >
-                      <IconChevronsRight size={16} />
-                    </ActionIcon>
-                  </Group>
-
-                  <Group gap={0} wrap="nowrap">
-                    <Button
-                      variant="subtle"
-                      color="brand"
-                      leftSection={<IconSearch size={16} />}
-                      onClick={() => setOpenedSearchDocumentModal(true)}
-                    >
-                      Search documents
-                    </Button>
-
-                    <Tooltip label="Undo (Ctrl/⌘+Z)">
+            {!loadingDocuments && documentCount > 0 && (
+              <Grid overflow="clip">
+                <Grid.Col span={12}>
+                  <Group justify="space-between" gap="xs">
+                    <Group gap={0} wrap="nowrap" style={{ flex: "1 1 240px", minWidth: 0 }}>
                       <ActionIcon
+                        className="document-nav-arrow"
                         size="lg"
                         color="brand"
                         variant="transparent"
-                        onClick={() => undoAnnotationChange()}
-                        disabled={!canUndo}
-                        aria-label="Undo"
+                        onClick={moveToFirstDocument}
+                        disabled={documentIndex <= 0}
                       >
-                        <IconArrowBackUp size={16} />
+                        <IconChevronsLeft size={16} />
                       </ActionIcon>
-                    </Tooltip>
 
-                    <Tooltip label="Redo (Ctrl/⌘+Shift+Z)">
                       <ActionIcon
+                        className="document-nav-arrow"
                         size="lg"
                         color="brand"
                         variant="transparent"
-                        onClick={() => redoAnnotationChange()}
-                        disabled={!canRedo}
-                        aria-label="Redo"
+                        onClick={moveToPreviousDocument}
+                        disabled={documentIndex <= 0}
                       >
-                        <IconArrowForwardUp size={16} />
+                        <IconChevronLeft size={16} />
                       </ActionIcon>
-                    </Tooltip>
 
-                    <Tooltip label="Show tutorial">
-                      <ActionIcon
-                        size="lg"
-                        color="brand"
-                        variant="transparent"
-                        onClick={() => setTutorialActive(true)}
-                        disabled={tutorialStep !== null}
-                        aria-label="Show tutorial"
-                      >
-                        <IconHelp size={16} />
-                      </ActionIcon>
-                    </Tooltip>
-                  </Group>
-                </Group>
-              </Grid.Col>
-
-              <Grid.Col span={12}>
-                <Divider />
-              </Grid.Col>
-
-              <Grid.Col span={12}>
-                {loadingDocument && (
-                  <Center h="60vh">
-                    <Loader size="sm" />
-                  </Center>
-                )}
-
-                {!loadingDocument && !document && (
-                  <Center h="60vh">
-                    <Text c="dimmed" size="sm">
-                      This document could not be found.
-                    </Text>
-                  </Center>
-                )}
-
-                {!loadingDocument && document && (
-                  <TutorialHint
-                    step={TutorialStep.SelectText}
-                    title="Highlight some text"
-                    description="Click and drag over a span of text in this document, such as a name or a medication."
-                    position="left-start"
-                  >
-                    <div
-                      ref={textRef}
-                      onMouseOver={handleTextMouseOver}
-                      onMouseLeave={() => setHoveredAnnotationId(null)}
-                    >
-                      <TextAnnotateBlend
-                        content={document.content}
-                        value={inlineAnnotations}
-                        onChange={handleAnnotationsChange}
-                        getSpan={(span) => ({
-                          tag: activeEntity,
-                          color: entityColours[activeEntity],
-                          start: span.start,
-                          end: span.end,
-                        })}
-                        style={{
-                          fontSize: "1.1rem",
-                          whiteSpace: "pre-line",
-                          overflowWrap: "anywhere",
+                      <Select
+                        size="md"
+                        style={{ flex: 1, minWidth: 0, maxWidth: 260 }}
+                        data={namePage.names.map((name, offset) => ({
+                          value: String(namePage.start + offset),
+                          label: name.name,
+                        }))}
+                        value={String(documentIndex)}
+                        allowDeselect={false}
+                        onChange={(value) => {
+                          if (value !== null) {
+                            setDocumentIndex(Number(value))
+                          }
                         }}
                       />
-                    </div>
-                  </TutorialHint>
-                )}
-              </Grid.Col>
-            </Grid>
+
+                      <Text size="sm" c="dimmed" ml={10} mr={4} style={{ whiteSpace: "nowrap" }}>
+                        {documentIndex + 1} / {documentCount}
+                      </Text>
+
+                      <ActionIcon
+                        className="document-nav-arrow"
+                        size="lg"
+                        color="brand"
+                        variant="transparent"
+                        onClick={moveToNextDocument}
+                        disabled={documentIndex >= documentCount - 1}
+                      >
+                        <IconChevronRight size={16} />
+                      </ActionIcon>
+
+                      <ActionIcon
+                        className="document-nav-arrow"
+                        size="lg"
+                        color="brand"
+                        variant="transparent"
+                        onClick={moveToLastDocument}
+                        disabled={documentIndex >= documentCount - 1}
+                      >
+                        <IconChevronsRight size={16} />
+                      </ActionIcon>
+                    </Group>
+
+                    <Group gap={0} wrap="nowrap">
+                      <Button
+                        variant="subtle"
+                        color="brand"
+                        leftSection={<IconSearch size={16} />}
+                        onClick={() => setOpenedSearchDocumentModal(true)}
+                      >
+                        Search documents
+                      </Button>
+
+                      <Tooltip label="Undo (Ctrl/⌘+Z)">
+                        <ActionIcon
+                          size="lg"
+                          color="brand"
+                          variant="transparent"
+                          onClick={() => undoAnnotationChange()}
+                          disabled={!canUndo}
+                          aria-label="Undo"
+                        >
+                          <IconArrowBackUp size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+
+                      <Tooltip label="Redo (Ctrl/⌘+Shift+Z)">
+                        <ActionIcon
+                          size="lg"
+                          color="brand"
+                          variant="transparent"
+                          onClick={() => redoAnnotationChange()}
+                          disabled={!canRedo}
+                          aria-label="Redo"
+                        >
+                          <IconArrowForwardUp size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+
+                      <Tooltip label="Show tutorial">
+                        <ActionIcon
+                          size="lg"
+                          color="brand"
+                          variant="transparent"
+                          onClick={() => setTutorialActive(true)}
+                          disabled={tutorialStep !== null}
+                          aria-label="Show tutorial"
+                        >
+                          <IconHelp size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+                    </Group>
+                  </Group>
+                </Grid.Col>
+
+                <Grid.Col span={12}>
+                  <Divider />
+                </Grid.Col>
+
+                <Grid.Col span={12}>
+                  {loadingDocument && (
+                    <Center h="60vh">
+                      <Loader size="sm" />
+                    </Center>
+                  )}
+
+                  {!loadingDocument && !document && (
+                    <Center h="60vh">
+                      <Text c="dimmed" size="sm">
+                        This document could not be found.
+                      </Text>
+                    </Center>
+                  )}
+
+                  {!loadingDocument && document && (
+                    <TutorialHint
+                      step={TutorialStep.SelectText}
+                      title="Highlight some text"
+                      description="Click and drag over a span of text in this document, such as a name or a medication."
+                      position="left-start"
+                    >
+                      <div
+                        ref={textRef}
+                        onMouseOver={handleTextMouseOver}
+                        onMouseLeave={() => setHoveredAnnotationId(null)}
+                      >
+                        <TextAnnotateBlend
+                          content={document.content}
+                          value={inlineAnnotations}
+                          onChange={handleAnnotationsChange}
+                          getSpan={(span) => ({
+                            tag: activeEntity,
+                            color: entityColours[activeEntity],
+                            start: span.start,
+                            end: span.end,
+                          })}
+                          style={{
+                            fontSize: "1.1rem",
+                            whiteSpace: "pre-line",
+                            overflowWrap: "anywhere",
+                          }}
+                        />
+                      </div>
+                    </TutorialHint>
+                  )}
+                </Grid.Col>
+              </Grid>
+            )}
+          </PanelScrollArea>
+
+          {!loadingDocuments && documentCount > 0 && (
+            <DocumentNotes workspaceId={workspace.id} documentId={document?.id ?? null} />
           )}
-        </PanelScrollArea>
+        </Stack>
       </Card>
 
       <SearchDocumentModal

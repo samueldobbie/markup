@@ -66,6 +66,11 @@ const DOCUMENTATION = [
     order: 2,
   },
   {
+    label: "Keep notes on a document",
+    content: <KeepDocumentNotes />,
+    order: 2,
+  },
+  {
     label: "Add an ontology",
     content: <AddOntology />,
     order: 2,
@@ -658,6 +663,28 @@ function SetAnnotationGuidelines() {
       </Text>
 
       Currently, guidelines must be plain text (.txt) files.
+    </Text>
+  )
+}
+
+function KeepDocumentNotes() {
+  return (
+    <Text>
+      <h2>Keep notes on a document</h2>
+
+      <Text>
+        Each document has a notes area for anything you want to flag or come back to:
+
+        <ol>
+          <li>Open your workspace</li>
+          <li>Click on <b>Annotate</b></li>
+          <li>Click on <b>Notes</b> below the document</li>
+          <li>Type your notes</li>
+        </ol>
+      </Text>
+
+      Notes are saved as you type, and are kept separately for each document. Only you can see
+      your notes, including in workspaces you share with collaborators.
     </Text>
   )
 }

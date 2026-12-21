@@ -996,6 +996,45 @@ export interface definitions {
     /** Format: text */
     content: string;
   };
+  workspace_document_note: {
+    /**
+     * Format: uuid
+     * @description Note:
+     * This is a Primary Key.<pk/>
+     * @default gen_random_crypto.randomUUID()
+     */
+    id: string;
+    /**
+     * Format: timestamp without time zone
+     * @default now()
+     */
+    created_at: string;
+    /**
+     * Format: timestamp without time zone
+     * @default now()
+     */
+    updated_at: string;
+    /**
+     * Format: uuid
+     * @description Note:
+     * This is a Foreign Key to `workspace.id`.<fk table='workspace' column='id'/>
+     */
+    workspace_id: string;
+    /**
+     * Format: uuid
+     * @description Note:
+     * This is a Foreign Key to `workspace_document.id`.<fk table='workspace_document' column='id'/>
+     */
+    document_id: string;
+    /**
+     * Format: uuid
+     * @description Note:
+     * This is a Foreign Key to `user.id`.<fk table='user' column='id'/>
+     */
+    user_id: string;
+    /** Format: text */
+    content: string;
+  };
   workspace_access: {
     /**
      * Format: uuid

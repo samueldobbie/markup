@@ -380,6 +380,46 @@ async function deleteWorkspaceDocument(documentId: string): Promise<boolean> {
   return false
 }
 
+async function getDocumentNote(documentId: string, userId: string): Promise<string> {
+  const { data, error } = await supabase
+    .from("workspace_document_note")
+    .select("content")
+    .eq("document_id", documentId)
+    .eq("user_id", userId)
+    .limit(1)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  return data[0]?.content ?? ""
+}
+
+async function setDocumentNote(workspaceId: string, documentId: string, userId: string, content: string): Promise<void> {
+  // An emptied note is removed, so a row only exists while there is something written
+  const { error } = content === ""
+    ? await supabase
+      .from("workspace_document_note")
+      .delete()
+      .eq("document_id", documentId)
+      .eq("user_id", userId)
+    : await supabase
+      .from("workspace_document_note")
+      .upsert(
+        {
+          workspace_id: workspaceId,
+          document_id: documentId,
+          user_id: userId,
+          content,
+        },
+        { onConflict: "document_id,user_id" },
+      )
+
+  if (error) {
+    throw new Error(error.message)
+  }
+}
+
 async function getWorkspaceGuideline(workspaceId: string): Promise<WorkspaceGuideline[]> {
   return fetchAllRows((from, to) => (
     supabase
@@ -932,6 +972,9 @@ export const database = {
   getWorkspaceDocumentIndex,
   getWorkspaceDocumentContents,
   deleteWorkspaceDocument,
+
+  getDocumentNote,
+  setDocumentNote,
 
   addWorkspaceConfig,
   getWorkspaceConfig,
