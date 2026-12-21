@@ -45,6 +45,13 @@ function Header({ workspace, workspaceStatus, onWorkspaceChange }: HeaderProps) 
     return <></>
   }
 
+  const missingRequirements = [
+    ...(workspaceStatus.hasConfig ? [] : ["a config"]),
+    ...(workspaceStatus.hasDocument ? [] : ["a document"]),
+  ]
+
+  const canAnnotate = missingRequirements.length === 0
+
   return (
     <>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
@@ -93,15 +100,26 @@ function Header({ workspace, workspaceStatus, onWorkspaceChange }: HeaderProps) 
             Configure AI
           </Button>
 
-          <Button
-            disabled={!workspaceStatus.hasConfig || !workspaceStatus.hasDocument}
-            onClick={() => moveToPage(toAnnotateUrl(id))}
-            variant="light"
-            bg={!workspaceStatus.hasConfig || !workspaceStatus.hasDocument ? "gray" : "green"}
-            c={!workspaceStatus.hasConfig || !workspaceStatus.hasDocument ? "darkgray" : "darkgreen"}
+          <Tooltip
+            label={`Add ${missingRequirements.join(" and ")} to start annotating`}
+            disabled={canAnnotate}
+            events={{ hover: true, focus: true, touch: true }}
           >
-            Annotate <IconArrowRight size={19} />
-          </Button>
+            <Button
+              data-disabled={!canAnnotate || undefined}
+              aria-disabled={!canAnnotate || undefined}
+              onClick={() => {
+                if (canAnnotate) {
+                  moveToPage(toAnnotateUrl(id))
+                }
+              }}
+              variant="light"
+              bg={canAnnotate ? "green" : "gray"}
+              c={canAnnotate ? "darkgreen" : "darkgray"}
+            >
+              Annotate <IconArrowRight size={19} />
+            </Button>
+          </Tooltip>
         </Group>
       </Group>
 
