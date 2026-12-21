@@ -10,6 +10,15 @@ import { parseStandoffAnnotations } from "./ParseStandoffAnnotations"
 import { SectionProps } from "./Setup"
 
 const PAGE_SIZE = 10
+const NAME_BATCH_SIZE = 1000
+const MAX_LISTED_NAMES = 3
+
+function listFileNames(names: string[]): string {
+  const listed = names.slice(0, MAX_LISTED_NAMES).map((name) => `'${name}'`).join(", ")
+  const remaining = names.length - MAX_LISTED_NAMES
+
+  return remaining > 0 ? `${listed} and ${remaining} more` : listed
+}
 
 function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus, canEdit }: SectionProps) {
   const [documents, setDocuments] = useState<WorkspaceDocumentWithAnnotationCount[]>([])
@@ -50,14 +59,57 @@ function DocumentTable({ workspace, workspaceStatus, setWorkspaceStatus, canEdit
       .finally(refresh)
   }
 
-  const uploadDocumentFiles = (files: File[]) => {
+  const getExistingDocumentNames = async () => {
+    const names = new Set<string>()
+
+    for (let from = 0; ; from += NAME_BATCH_SIZE) {
+      const batch = await database.getWorkspaceDocumentNames(workspace.id, from, from + NAME_BATCH_SIZE - 1)
+
+      batch.forEach((document) => names.add(document.name))
+
+      if (batch.length < NAME_BATCH_SIZE) {
+        return names
+      }
+    }
+  }
+
+  const uploadDocumentFiles = async (files: File[]) => {
     if (files.length === 0) return
 
-    database
-      .addWorkspaceDocuments(workspace.id, files)
-      .then((insertedDocuments) => notify.success(`${insertedDocuments.length} ${insertedDocuments.length === 1 ? "document" : "documents"} uploaded.`))
-      .catch((e) => notify.error("Failed to upload documents.", e))
-      .finally(refresh)
+    try {
+      const takenNames = await getExistingDocumentNames()
+      const newFiles: File[] = []
+      const duplicates: string[] = []
+
+      files.forEach((file) => {
+        if (takenNames.has(file.name)) {
+          duplicates.push(file.name)
+        } else {
+          takenNames.add(file.name)
+          newFiles.push(file)
+        }
+      })
+
+      if (newFiles.length > 0) {
+        const insertedDocuments = await database.addWorkspaceDocuments(workspace.id, newFiles)
+
+        notify.success(`${insertedDocuments.length} ${insertedDocuments.length === 1 ? "document" : "documents"} uploaded.`)
+      }
+
+      if (duplicates.length > 0) {
+        const reason = `a document with the same name already exists: ${listFileNames(duplicates)}.`
+
+        if (newFiles.length === 0) {
+          notify.error(`No documents were uploaded, as ${reason}`)
+        } else {
+          notify.warning(`Skipped ${duplicates.length} ${duplicates.length === 1 ? "file" : "files"}, as ${reason}`)
+        }
+      }
+    } catch (e) {
+      notify.error("Failed to upload documents.", e instanceof Error ? e : undefined)
+    } finally {
+      refresh()
+    }
   }
 
   useEffect(() => {
