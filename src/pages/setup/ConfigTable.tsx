@@ -78,6 +78,12 @@ function ConfigTable({ workspace, workspaceStatus, setWorkspaceStatus, canEdit }
           throw new Error("Invalid interface for parsed data.");
         }
 
+        if (config.entities.length === 0) {
+          setFile(null)
+          notify.error("A config needs at least one entity. Add an entity to the file and try again.")
+          return
+        }
+
         const json = JSON.stringify(config, null, 2)
 
         database
@@ -352,7 +358,11 @@ function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, se
     }
   }, [attributes, entities])
 
+  const hasEntities = config.entities.length > 0
+
   const handleExportAndUseConfig = () => {
+    if (!hasEntities) return
+
     const fileName = generateFileName()
     const fileContent = JSON.stringify(config, null, 2)
 
@@ -416,7 +426,13 @@ function ConfigCreatorModal({ configId, configRecord, workspace, openedModal, se
       />
 
       <Group justify="flex-end" mt={24}>
-        <Button onClick={handleExportAndUseConfig}>
+        {!hasEntities && (
+          <Text fz={13} c="dimmed">
+            Add at least one entity to export and use this config.
+          </Text>
+        )}
+
+        <Button onClick={handleExportAndUseConfig} disabled={!hasEntities}>
           Export & Use
         </Button>
       </Group>
